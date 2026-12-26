@@ -86,6 +86,8 @@ final class Fight {
             if (player.shotFired) startShooting(player);
             else continueBurst(player);
         }
+        // Somebody who has left can no longer score, so their shots and soda cans go too
+        shots.removeIf(shot -> !players.contains(shot.owner));
         moveShots(players);
         burstCans(players);
         if (winner != null) shots.clear();

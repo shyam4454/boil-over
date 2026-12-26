@@ -56,6 +56,15 @@ class PlaySocketTest {
     }
 
     @Test
+    void everyAnswerHasTheSecurityHeaders() throws Exception {
+        HttpRequest page = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/")).build();
+        HttpResponse<Void> response = http.send(page, HttpResponse.BodyHandlers.discarding());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Security-Policy").orElse("").contains("default-src 'self'"));
+        assertEquals("nosniff", response.headers().firstValue("X-Content-Type-Options").orElse(""));
+    }
+
+    @Test
     void anUnknownRoomIsRefused() throws Exception {
         room = "NOSUCHROOM";
         Browser browser = connect();

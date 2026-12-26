@@ -4,6 +4,8 @@ A multiplayer browser game. Kettles with steam jetpacks fight in a kitchen. Crea
 
 **Play it now: https://boil-over.onrender.com** (the first start can take a minute, because the free server sleeps)
 
+![Five kettles fight in the kitchen](docs/game.png)
+
 Flying and shooting use the same water, so every attack leaves you less water to escape. Three hits make a kettle boil over. On the start screen you choose how a round ends: after 3, 6, 9 or 12 minutes, or when somebody has 10, 20 or 25 points. After a tie the next point wins, and the clock waits while you are alone. Then everyone can press Replay, or wait 15 seconds.
 
 The kitchen has three areas. An old, vintage kitchen opens as a fourth one when a round starts with six or more people. Up to eight can play. The kitchen is wider than the screen, so arrows point to the kettles you cannot see. Keep off the hobs: they flash as a warning, and then they burn. Shoot the glass jars: about half of them have an item inside, and they come back after 25 seconds. Fly into the side of a microwave and you come out of the other one, once every 5 seconds. The windows follow the real time of day, and sometimes it rains.
@@ -56,12 +58,30 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 
 ## How it works
 
+```mermaid
+flowchart LR
+  subgraph Browser
+    Keys[Keys and thumbs] --> Prediction[Prediction: your kettle moves at once]
+    Snapshots[Snapshots: the others, 0.1 s late] --> Canvas
+    Prediction --> Canvas
+  end
+  subgraph Server["Java server"]
+    Socket[PlaySocket, one virtual thread for each browser] --> Queue[InputQueue]
+    Queue --> Loop[GameLoop, one thread, 60 ticks a second]
+    Loop --> Room[Room: movement, bots, fight]
+    Room --> Outbox[Outbox of each browser]
+  end
+  Keys -- "button numbers, 60 a second" --> Socket
+  Outbox -- "the world, 20 a second, compressed" --> Snapshots
+  Outbox -- "corrections" --> Prediction
+```
+
 - **The server decides everything.** Browsers send only button numbers, so a changed browser cannot move itself or refill its water.
 - **The game loop** moves every room 60 times a second and sends positions 20 times a second.
 - **Your own kettle moves at once.** The browser predicts it, then replays your newest presses on top of the server's answer.
 - **Other kettles are drawn 0.1 seconds in the past,** gliding between known positions.
 - **You hit what you see.** The server remembers where every kettle was for the last quarter of a second. It checks your shot against the moment that your screen was showing. Games call this lag compensation. The price: somebody who has just moved away can still be hit, so the server never looks back more than a quarter of a second.
-- **The rules exist in Java and JavaScript,** and a test compares 13,000 steps for exactly equal results.
+- **The rules exist in Java and JavaScript,** and a test compares 15,000 steps for exactly equal results.
 
 ## What is in here
 
@@ -90,10 +110,12 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 | `client/lid-blocks.js` | The picture when a lid sends a shot back |
 | `client/kitchen.js`, `client/decorations.js`, `client/draw.js` | Draw the background once |
 | `client/menu.js`, `client/name.js`, `client/demo.js` | Start screen, your name, and the small fight behind it |
-| `client/scene.js`, `client/results.js`, `client/sound.js` | Scores, the Replay panel and sound |
+| `client/scene.js`, `client/results.js` | Scores and the Replay panel |
+| `client/audio.js`, `client/sound.js`, `client/music.js` | The synthesizer, the sounds of the fight, and the kitchen music |
 | `server/boilover/PlaySocket.java` | The network side: joining, limits and sending |
 | `server/boilover/Rooms.java`, `Room.java` | All rooms, and one room with its players |
 | `server/boilover/GameLoop.java`, `TickTimer.java` | Runs the ticks and measures them |
+| `server/boilover/SecurityHeaders.java` | Tells browsers what the page may never do |
 | `server/boilover/Movement.java`, `Fight.java`, `Bot.java` | The rules, the scores, and the bots |
 | `server/boilover/Weapon.java`, `Shot.java`, `Items.java`, `Jars.java`, `Stove.java` | What can hit you or help you |
 | `server/boilover/PlayerName.java` | Cleans the names that browsers send |
@@ -134,7 +156,9 @@ Measured on a 12-thread laptop that also ran the test program:
 | 200 | 1,000 | 8 to 9 ms | over 20 to 46 ms, which is too slow |
 | 400 | 2,000 | 12 to 13 ms | over 26 to 47 ms, which is too slow |
 
-A tick must finish in 16.7 ms. The server allows 50 rooms by default, and 10 for one internet address.
+A tick must finish in 16.7 ms. The server allows 50 rooms by default, and 10 for one internet address. If the average tick takes more than 8 ms, it takes no new rooms until it is faster again, so that the running games stay smooth.
+
+[docs/audit.md](docs/audit.md) lists what was checked before release, and what is still open.
 
 ## Put it online
 

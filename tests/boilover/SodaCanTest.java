@@ -86,6 +86,15 @@ class SodaCanTest {
     }
 
     @Test
+    void itDisappearsWhenItsOwnerLeaves() {
+        waitUntilArmed();
+        goToCan(other);
+        fight.step(List.of(other));
+        assertFalse(other.isKnockedOut());
+        assertTrue(fight.shots().isEmpty());
+    }
+
+    @Test
     void itStopsAtAWall() {
         Shot can = new Shot(9, owner, Weapon.SODA, -260);
         can.x = 1190;   // the fridge starts at 1200

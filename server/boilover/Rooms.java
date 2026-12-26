@@ -35,9 +35,13 @@ class Rooms {
 
     /**
      * Creates a room for the person at this address. Returns nothing if there is no space for another room,
-     * on the whole server or for this address.
+     * on the whole server or for this address, or if the server is already too busy.
      */
     synchronized Optional<Room> create(BotLevel botLevel, GameLength length, String creator) {
+        if (timer.isTooSlow()) {
+            log.warn("No new room, because the ticks are too slow. Rooms now: {}", rooms.size());
+            return Optional.empty();
+        }
         long now = System.nanoTime();
         List<Room> sameCreator = rooms.values().stream().filter(room -> room.creator.equals(creator)).toList();
         if (!hasSpace(sameCreator, limits.maxRoomsPerAddress(), now)) return Optional.empty();
