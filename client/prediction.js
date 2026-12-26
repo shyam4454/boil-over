@@ -1,0 +1,77 @@
+// Moves your own kettle at once, without waiting for the server.
+//
+// The server still decides. Each world message says where you really are, and how many of your
+// presses the server has used. We start from there and play the unused presses again.
+import { step, newPlayer } from './movement.js';
+
+const KEEP_ERROR = 0.85;     // the part of a visible error that is left after each step
+const LARGEST_SLIDE = 200;   // for a larger error, jump. A long slide through shelves looks worse.
+
+// Decided only by the server. We never guess these.
+const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, safe: false };
+
+export class Prediction {
+  constructor() {
+    this.player = { id: 0, ...newPlayer(), ...FIGHT_DEFAULTS, buttons: 0 };
+    this.start();
+  }
+
+  // Call this when a new connection starts. The server counts our presses from zero again.
+  start() {
+    this.unusedInputs = [];
+    this.inputsSent = 0;
+    // How far the drawing is from the true position. It shrinks to nothing, which hides corrections.
+    this.errorX = 0;
+    this.errorY = 0;
+  }
+
+  // Without a server there is no fight, so a knocked out kettle must be able to move again.
+  playAlone(buttons) {
+    Object.assign(this.player, FIGHT_DEFAULTS);
+    this.playStep(buttons);
+  }
+
+  // Plays one step now, and remembers the press until the server has used it.
+  playOnline(buttons) {
+    this.unusedInputs.push(buttons);
+    this.inputsSent++;
+    this.playStep(buttons);
+  }
+
+  playStep(buttons) {
+    this.player.buttons = buttons;
+    if (!this.player.knockedOut) step(this.player, buttons);
+    this.errorX *= KEEP_ERROR;
+    this.errorY *= KEEP_ERROR;
+  }
+
+  // Compares our guess with the server's answer.
+  correct(fromServer) {
+    const drawn = this.drawnPlayer();
+    this.forgetUsedInputs(fromServer.inputsUsed);
+
+    const { x, y, vx, vy, water, onGround, facing, reload } = fromServer;
+    const { heat, score, knockedOut, safe } = fromServer;
+    Object.assign(this.player, { x, y, vx, vy, water, onGround, facing, reload, heat, score, knockedOut, safe });
+    if (!knockedOut) {
+      for (const buttons of this.unusedInputs) step(this.player, buttons);
+    }
+
+    // Keep drawing the kettle where it was, and let the difference fade away
+    this.errorX = drawn.x - this.player.x;
+    this.errorY = drawn.y - this.player.y;
+    if (Math.hypot(this.errorX, this.errorY) > LARGEST_SLIDE) {
+      this.errorX = 0;
+      this.errorY = 0;
+    }
+  }
+
+  forgetUsedInputs(inputsUsed) {
+    const unusedCount = this.inputsSent - inputsUsed;
+    this.unusedInputs.splice(0, this.unusedInputs.length - unusedCount);
+  }
+
+  drawnPlayer() {
+    return { ...this.player, x: this.player.x + this.errorX, y: this.player.y + this.errorY };
+  }
+}

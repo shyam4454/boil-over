@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Boil Over</title>
+<meta name="description" content="Kettles with steam jetpacks. Send a link and play with friends in the browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Boil Over</h1>
+  <span class="help keyboard-help">W to fly, A and D to move, F to shoot</span>
+  <span class="help touch-help">Left thumb: drag to fly. Right thumb: shoot</span>
+  <span id="status" role="status">Playing alone</span>
+  <span class="water">Water <span id="tank"><span id="fill"></span></span></span>
+  <button id="mute" type="button">Sound on</button>
+  <button id="invite" type="button" hidden>Copy invite link</button>
+</header>
+<main>
+  <canvas id="game" tabindex="0" aria-label="Kitchen game. Fly with W, A and D and shoot with F. On a touch screen, drag on the left to fly and press on the right to shoot."></canvas>
+  <div id="scores" hidden></div>
+  <div id="banner" role="status" hidden></div>
+  <section id="menu" aria-label="Start" hidden>
+    <h2>Boil Over</h2>
+    <p>Flying and shooting use the same water. Three hits make a kettle boil over. Five points win.</p>
+    <p id="menu-message" role="alert"></p>
+    <button id="create" type="button" class="main-button">Play with friends</button>
+    <button id="bots" type="button">Play with bots</button>
+    <button id="practise" type="button">Practise alone</button>
+    <p class="turn-phone">Turn your phone sideways to see more of the kitchen.</p>
+  </section>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>

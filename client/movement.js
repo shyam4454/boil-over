@@ -1,0 +1,122 @@
+// The flying rules. Movement.java must do exactly the same calculations in the same order.
+// Use only + - * / here. Functions such as Math.sin can give slightly different answers in Java.
+
+// Your four numbers from the flying test
+export const POWER = 2600;   // steam power
+export const GRAVITY = 1500;
+export const SPEED = 340;    // top speed sideways
+export const TANK = 6;       // seconds of flying with a full tank
+
+export const DT = 1 / 60;    // one step is one sixtieth of a second
+export const WIDTH = 48;     // size of a kettle
+export const HEIGHT = 48;
+export const WORLD_WIDTH = 2560;
+export const GROUND = 620;
+
+export const SHOT_WATER = 8;     // one shot uses this much of the same water that you fly with
+export const RELOAD_STEPS = 20;  // one third of a second between shots
+
+export const LEFT = 1, RIGHT = 2, FLY = 4, DOWN = 8, SHOOT = 16;
+
+// x, y, width, height, solid. You can fly up through a shelf that is not solid.
+export const PLATFORMS = [
+  { x: 0, y: GROUND, w: WORLD_WIDTH, h: 100, solid: true },   // worktop
+  { x: 60, y: 306, w: 320, h: 20, solid: false },             // shelf
+  { x: 858, y: 262, w: 350, h: 20, solid: false },            // shelf
+  { x: 486, y: 414, w: 316, h: 13, solid: false },            // pan rail
+  { x: 1200, y: 430, w: 96, h: 190, solid: true },            // fridge
+  { x: 1380, y: 306, w: 320, h: 20, solid: false },           // shelf
+  { x: 1766, y: 414, w: 316, h: 13, solid: false },           // pan rail
+  { x: 2150, y: 262, w: 350, h: 20, solid: false },           // shelf
+];
+export const TAPS = [150, 2400];
+
+export function newPlayer() {
+  return {
+    x: 400, y: GROUND - HEIGHT, vx: 0, vy: 0, water: 100, onGround: true,
+    facing: 1,          // -1 is left, 1 is right
+    reload: 0,          // steps until the next shot is possible
+    shotFired: false,   // true if this step fired a shot
+  };
+}
+
+function touches(p, r) {
+  return p.x < r.x + r.w && p.x + WIDTH > r.x && p.y < r.y + r.h && p.y + HEIGHT > r.y;
+}
+
+// Moves one player by one step.
+export function step(p, buttons) {
+  // 1. Sideways speed
+  const push = SPEED * 8;
+  let accel = 0;
+  if (buttons & LEFT) accel -= push;
+  if (buttons & RIGHT) accel += push;
+  if (accel < 0) p.facing = -1;
+  if (accel > 0) p.facing = 1;
+  p.vx += accel * DT;
+  if (accel === 0) p.vx *= p.onGround ? 0.8 : 0.965;
+  if (p.vx > SPEED) p.vx = SPEED;
+  if (p.vx < -SPEED) p.vx = -SPEED;
+
+  // 2. Steam and gravity
+  const flying = (buttons & FLY) !== 0 && p.water > 0;
+  if (flying) {
+    p.vy -= POWER * DT;
+    p.water -= 100 / TANK * DT;
+    if (p.water < 0) p.water = 0;
+  }
+  p.vy += GRAVITY * DT;
+  if (p.vy > 620) p.vy = 620;
+  if (p.vy < -480) p.vy = -480;
+
+  // 3. Move sideways, and stop at the walls and solid things
+  p.x += p.vx * DT;
+  if (p.x < 0) { p.x = 0; p.vx = 0; }
+  if (p.x > WORLD_WIDTH - WIDTH) { p.x = WORLD_WIDTH - WIDTH; p.vx = 0; }
+  for (const r of PLATFORMS) {
+    if (r.solid && touches(p, r)) {
+      if (p.vx > 0) p.x = r.x - WIDTH;
+      else if (p.vx < 0) p.x = r.x + r.w;
+      p.vx = 0;
+    }
+  }
+
+  // 4. Move up or down, and land on things
+  const feetBefore = p.y + HEIGHT;
+  p.y += p.vy * DT;
+  p.onGround = false;
+  for (const r of PLATFORMS) {
+    if (!touches(p, r)) continue;
+    if (!r.solid) {
+      // A shelf holds you only when you come from above and are not pressing down
+      if (p.vy >= 0 && feetBefore <= r.y + 0.01 && !(buttons & DOWN)) {
+        p.y = r.y - HEIGHT; p.vy = 0; p.onGround = true;
+      }
+    } else if (p.vy > 0) {
+      p.y = r.y - HEIGHT; p.vy = 0; p.onGround = true;
+    } else if (p.vy < 0) {
+      p.y = r.y + r.h; p.vy = 0;
+    }
+  }
+  if (p.y < 0) { p.y = 0; p.vy = 0; }
+
+  // 5. Refill water: quickly at a tap, slowly on the ground
+  if (!flying) {
+    let atTap = false;
+    for (const t of TAPS) {
+      if (Math.abs(p.x + WIDTH / 2 - t - 60) < 62 && p.y > GROUND - HEIGHT - 70) atTap = true;
+    }
+    if (atTap) p.water += 110 * DT;
+    else if (p.onGround) p.water += 14 * DT;
+    if (p.water > 100) p.water = 100;
+  }
+
+  // 6. Shoot. This only pays for the shot. The server moves it and decides what it hits.
+  p.shotFired = false;
+  if (p.reload > 0) p.reload -= 1;
+  if ((buttons & SHOOT) && p.reload === 0 && p.water >= SHOT_WATER) {
+    p.water -= SHOT_WATER;
+    p.reload = RELOAD_STEPS;
+    p.shotFired = true;
+  }
+}

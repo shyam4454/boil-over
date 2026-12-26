@@ -1,0 +1,47 @@
+package boilover;
+
+import java.util.List;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The messages that browsers receive. Jackson turns each record into JSON with the same names. */
+final class Messages {
+    private static final JsonMapper JSON = JsonMapper.builder().build();   // safe to share between threads
+
+    private record Welcome(String type, int id) {
+    }
+
+    /** winnerId is 0 while a round is being played. */
+    private record World(String type, long tick, int winnerId, List<PlayerView> players, List<ShotView> shots) {
+    }
+
+    private record PlayerView(
+        int id, boolean bot,
+        double x, double y, double vx, double vy, double water, boolean onGround, int facing, int reload,
+        int buttons, long inputsUsed,
+        int heat, int score, boolean knockedOut, boolean safe
+    ) {
+        static PlayerView of(Player p) {
+            return new PlayerView(
+                p.id, p.isBot,
+                p.x, p.y, p.vx, p.vy, p.water, p.onGround, p.facing, p.reload,
+                p.buttons, p.inputs.used(),
+                p.heat, p.score, p.isKnockedOut(), p.isSafe());
+        }
+    }
+
+    private record ShotView(long id, double x, double y) {
+    }
+
+    private Messages() {}
+
+    static String welcome(int id) {
+        return JSON.writeValueAsString(new Welcome("welcome", id));
+    }
+
+    static String world(long tick, List<Player> players, Fight fight) {
+        int winnerId = fight.winner() == null ? 0 : fight.winner().id;
+        List<PlayerView> playerViews = players.stream().map(PlayerView::of).toList();
+        List<ShotView> shotViews = fight.shots().stream().map(s -> new ShotView(s.id, s.x, s.y)).toList();
+        return JSON.writeValueAsString(new World("world", tick, winnerId, playerViews, shotViews));
+    }
+}

@@ -1,0 +1,26 @@
+package boilover;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Test;
+
+class InputQueueTest {
+    @Test
+    void usesPressesInOrderAndThenRepeatsTheLastOne() {
+        InputQueue inputs = new InputQueue();
+        inputs.add(4);
+        inputs.add(6);
+        assertEquals(4, inputs.next());
+        assertEquals(6, inputs.next());
+        assertEquals(6, inputs.next());
+        assertEquals(2, inputs.used());   // repeating is not using
+    }
+
+    @Test
+    void dropsAndCountsTheOldestWhenFull() {
+        InputQueue inputs = new InputQueue();
+        for (int i = 1; i <= InputQueue.LIMIT + 2; i++) inputs.add(i);
+        assertEquals(2, inputs.used());
+        assertEquals(3, inputs.next());
+    }
+}
