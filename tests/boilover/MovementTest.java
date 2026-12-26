@@ -21,6 +21,7 @@ class MovementTest {
             if (column[1].equals("1")) {   // step 1 starts a new round
                 player = new Player(1);
                 player.x = Double.parseDouble(column[11]);
+                player.kitchenWidth = Double.parseDouble(column[14]);
             }
             int buttons = Integer.parseInt(column[2]);
             if (Boolean.parseBoolean(column[12])) Movement.stepInBubble(player, buttons);
@@ -35,6 +36,7 @@ class MovementTest {
             assertEquals(Boolean.parseBoolean(column[8]), player.onGround, place + "onGround");
             assertEquals(Integer.parseInt(column[9]), player.facing, place + "facing");
             assertEquals(Integer.parseInt(column[10]), player.reload, place + "reload");
+            assertEquals(Integer.parseInt(column[13]), player.microwaveWait, place + "microwaveWait");
         }
     }
 }

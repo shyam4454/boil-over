@@ -39,6 +39,12 @@ enum Weapon {
     /** Traps a kettle in a bubble. It does no harm, but any other shot then boils that kettle over at once. See Fight. */
     BUBBLE(430, 20, 75, 0, 0, -100, Landing.STOPS, 1, 0),
 
+    /** A soda can. It waits on the ground like a mine, and bursts when any kettle comes near, also its owner. See Fight. */
+    SODA(260, 15, 1800, 6, 0, 1100, Landing.SLIDES, 1, -260),
+
+    /** Two eggs. Each is only half a hit, but the egg covers the eyes, and then every shot goes a wrong way. See Fight. */
+    EGG(620, 14, 90, 1, 90, 800, Landing.STOPS, 1, -230),
+
     /** Thumb tacks. The strongest weapon: fast, and each one counts as two hits. You have it only for a short time. */
     TACKS(1100, 9, 40, 4, 300, 0, Landing.STOPS, 1, 0);
 
@@ -63,8 +69,8 @@ enum Weapon {
     /** How many shots one item gives, or 0 if only the time counts. */
     int shotsInItem() {
         return switch (this) {
-            case FREEZE, SOAP -> 1;
-            case BUBBLE -> 2;
+            case FREEZE, SOAP, SODA -> 1;
+            case BUBBLE, EGG -> 2;
             default -> 0;
         };
     }

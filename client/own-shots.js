@@ -3,7 +3,7 @@
 // These shots are only a picture. The server flies its own copy and decides what it hits.
 // Its copy arrives later, so we hide it while ours is on the screen. We know that two shots are the
 // same one because the server sends back the number of the press that fired it.
-import { WIDTH, HEIGHT, DT, WORLD_WIDTH, PLATFORMS } from './movement.js';
+import { WIDTH, HEIGHT, DT, PLATFORMS } from './movement.js';
 import { WEAPONS } from './weapons.js';
 
 const TICKS_IN_BURST = 5;             // the same as in Weapon.java
@@ -20,11 +20,21 @@ function isInside(x, y, platform) {
   return x > platform.x && x < platform.x + platform.w && y > platform.y && y < platform.y + platform.h;
 }
 
+function isAtWall(shot) {
+  return shot.x < 0 || shot.x > shot.kitchenWidth
+    || PLATFORMS.some(platform => platform.solid && isInside(shot.x, shot.y, platform));
+}
+
 // The same calculations as move() and land() in Shot.java
 function moveShot(shot) {
   const weapon = WEAPONS[shot.weapon];
   const bottomBefore = shot.y + weapon.radius;
+  const xBefore = shot.x;
   shot.x += shot.direction * shot.speed * DT;
+  if (weapon.landing === 'SLIDES' && isAtWall(shot)) {
+    shot.x = xBefore;
+    shot.speed = 0;
+  }
   shot.vy += weapon.gravity * DT;
   shot.y += shot.vy * DT;
   if (weapon.landing === 'STOPS' || shot.vy <= 0) return;
@@ -44,8 +54,7 @@ function moveShot(shot) {
 }
 
 function hasReachedItsEnd(shot) {
-  return shot.age >= WEAPONS[shot.weapon].lifeTicks || shot.x < 0 || shot.x > WORLD_WIDTH
-    || PLATFORMS.some(platform => platform.solid && isInside(shot.x, shot.y, platform));
+  return shot.age >= WEAPONS[shot.weapon].lifeTicks || isAtWall(shot);
 }
 
 function clamp(value, min, max) {
@@ -95,6 +104,7 @@ export class OwnShots {
   // others are the kettles as you see them now.
   step(me, press, others) {
     if (me.knockedOut || me.frozen > 0 || me.flipped > 0 || me.bubble > 0) this.burst = null;
+    else if (me.blind > 0) this.burst = null;   // only the server knows where a misfire goes
     else if (me.shotFired) this.startShooting(me, press);
     else this.continueBurst(me);
 
@@ -133,6 +143,7 @@ export class OwnShots {
         id: `own-${press}-${part}`, press, part, weapon, ownerId: me.id, direction: me.facing, speed: WEAPONS[weapon].speed, vy, age: 0,
         x: me.x + WIDTH / 2 + me.facing * WIDTH / 2,
         y: me.y + HEIGHT / 2,
+        kitchenWidth: me.kitchenWidth,
         hasEnded: false, isAtItsEnd: false, hasHitKettle: false, wasSeenOnServer: false,
       });
     }
@@ -144,6 +155,12 @@ export class OwnShots {
     // You had just taken or lost a weapon, so we guessed the wrong one. Show only the server's shot.
     this.list = this.list.filter(own =>
       !myServerShots.some(shot => isSamePress(own, shot) && own.weapon !== shot.weapon));
+
+    // A soda can that lies still is at the same place in both. Only the server's one knows that it is armed.
+    this.list = this.list.filter(own => !myServerShots.some(shot => shot.armed && isSameShot(own, shot)));
+
+    // The egg hit you just before you fired, so ours flies the wrong way
+    this.list = this.list.filter(own => !myServerShots.some(shot => shot.misfired && isSamePress(own, shot)));
 
     const visible = serverShots.filter(shot => shot.ownerId !== myId || !this.replaces(shot));
     for (const own of this.list) {

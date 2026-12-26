@@ -14,6 +14,8 @@ final class Bot {
     private static final double SAME_HEIGHT = 40;
     private static final double LOW_WATER = 25;
     private static final double ENOUGH_WATER = 85;
+    private static final double DISTANCE_TO_MICROWAVE = 160;
+    private static final double SPACE_ABOVE_MICROWAVE = 30;
     private static final double SINK_OFFSET = 60;         // the middle of the sink is right of the tap
 
     final Player player;
@@ -62,6 +64,7 @@ final class Bot {
     private int goToTap() {
         double nearestSink = Kitchen.TAPS[0] + SINK_OFFSET;
         for (double tap : Kitchen.TAPS) {
+            if (tap > player.kitchenWidth) continue;
             double sink = tap + SINK_OFFSET;
             if (Math.abs(sink - player.centreX()) < Math.abs(nearestSink - player.centreX())) nearestSink = sink;
         }
@@ -80,12 +83,24 @@ final class Bot {
         double distance = x - player.centreX();
         if (Math.abs(distance) <= closeEnough) return 0;
         int direction = distance < 0 ? Movement.LEFT : Movement.RIGHT;
-        return isStuck(direction) ? direction | Movement.FLY : direction;
+        return isStuck(direction) || isInFrontOfMicrowave(direction) ? direction | Movement.FLY : direction;
     }
 
     /** We pressed this way last time, but the fridge is in the way. */
     private boolean isStuck(int direction) {
         return (buttons & direction) != 0 && player.vx == 0;
+    }
+
+    /** It flies over a microwave. Otherwise it would suddenly be far away from the kettle that it follows. */
+    private boolean isInFrontOfMicrowave(int direction) {
+        for (Kitchen.Platform microwave : Kitchen.MICROWAVES) {
+            double gap = direction == Movement.RIGHT
+                ? microwave.x() - (player.x + Player.WIDTH)
+                : player.x - (microwave.x() + microwave.w());
+            boolean isLower = player.y + Player.HEIGHT > microwave.y() - SPACE_ABOVE_MICROWAVE;
+            if (gap >= 0 && gap < DISTANCE_TO_MICROWAVE && isLower) return true;
+        }
+        return false;
     }
 
     private int dropFromShelf() {

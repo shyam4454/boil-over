@@ -18,7 +18,7 @@ function hoveringKettle(id, seconds, { x, y, facing, height }) {
     x: x - WIDTH / 2 + Math.cos(angle * 0.5) * 18,
     y: y - HEIGHT / 2 + Math.sin(angle) * height,
     vx: -Math.sin(angle * 0.5) * 160,   // only makes it lean
-    weapon: 'DROP', pan: 0, frozen: 0, flipped: 0, bubble: 0, buttons: Math.cos(angle) < 0.35 ? FLY : 0,   // steam while it goes up
+    weapon: 'DROP', pan: 0, frozen: 0, flipped: 0, bubble: 0, blind: 0, buttons: Math.cos(angle) < 0.35 ? FLY : 0,   // steam while it goes up
     water: 100, heat: 0, reload: 0, knockedOut: false, safe: false,
   };
 }

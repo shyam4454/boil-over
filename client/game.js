@@ -1,5 +1,5 @@
 // Runs the game in the browser: reads the controls, moves time forward and draws.
-import { DT, WIDTH, WORLD_WIDTH, LEFT, RIGHT, FLY, DOWN, SHOOT } from './movement.js';
+import { DT, WIDTH, SMALL_KITCHEN, LEFT, RIGHT, FLY, DOWN, SHOOT } from './movement.js';
 import { drawKitchen, WORLD_HEIGHT } from './kitchen.js';
 import { drawKettle } from './kettle.js';
 import { Effects } from './effects.js';
@@ -11,6 +11,10 @@ import { demoWorld } from './demo.js';
 import { showScores, showGoal, showBanner } from './scene.js';
 import { showResults, replayBit } from './results.js';
 import { OwnShots } from './own-shots.js';
+import { skyAt, drawRain } from './windows.js';
+import { drawMikki } from './mikki.js';
+import { drawJars } from './jars.js';
+import { drawMicrowaveLight } from './microwave.js';
 import { drawTapWater } from './tap-water.js';
 import { recordWorld, showDeathReplay, forgetDeaths } from './death-replay.js';
 import { net, connect, disconnect, sendButtons } from './net.js';
@@ -122,10 +126,13 @@ const NAME_COLOUR = '#FFF7E3';
 const MY_NAME_COLOUR = '#FFC93C';   // so that you find yourself quickly
 const WIDEST_BACKGROUND = 8000;     // pixels. Phones and tablets refuse a much larger picture.
 const RESIZE_PAUSE = 200;           // milliseconds
+const LONGEST_CAMERA_MOVE = 1000;   // world units. For more than this, jump.
 const CAMERA_FOLLOW = 0.12;   // the part of the remaining distance that the camera moves each frame
 
 let scale = 1;           // screen pixels for one unit in the world
 let background = null;   // the kitchen, drawn once and then copied, which is much faster
+let drawnSky = null;     // the sky in that picture
+let drawnWidth = SMALL_KITCHEN;   // how much of the kitchen is in it
 let cameraX = 0;
 let backgroundTimer = null;
 
@@ -146,22 +153,29 @@ function resize() {
 
 function makeBackground() {
   background = document.createElement('canvas');
-  const backgroundScale = Math.min(scale, WIDEST_BACKGROUND / WORLD_WIDTH);
-  background.width = Math.round(WORLD_WIDTH * backgroundScale);
+  const backgroundScale = Math.min(scale, WIDEST_BACKGROUND / drawnWidth);
+  background.width = Math.round(drawnWidth * backgroundScale);
   background.height = Math.round(WORLD_HEIGHT * backgroundScale);
   const backgroundContext = background.getContext('2d');
   backgroundContext.scale(backgroundScale, backgroundScale);
-  drawKitchen(backgroundContext);
+  drawnSky = skyAt(new Date());
+  drawKitchen(backgroundContext, drawnSky);
 }
 
 function moveCamera(player) {
   const viewWidth = canvas.width / scale;
   const centred = player.x + WIDTH / 2 - viewWidth / 2;
-  const target = Math.max(0, Math.min(WORLD_WIDTH - viewWidth, centred));
-  cameraX += (target - cameraX) * CAMERA_FOLLOW;
+  const target = Math.max(0, Math.min(player.kitchenWidth - viewWidth, centred));
+  const isFarAway = Math.abs(target - cameraX) > LONGEST_CAMERA_MOVE;   // you went through a microwave
+  if (isFarAway) cameraX = target;
+  else cameraX += (target - cameraX) * CAMERA_FOLLOW;
 }
 
-function drawBackground() {
+function drawBackground({ brokenJars, kitchenWidth }) {
+  const now = new Date();
+  const hasNewWidth = kitchenWidth !== drawnWidth;   // the old kitchen has just opened or closed
+  drawnWidth = kitchenWidth;
+  if (hasNewWidth || skyAt(now) !== drawnSky) makeBackground();
   const shake = effects.shake();
   const offsetX = Math.round((shake.x - cameraX) * scale);
   const offsetY = Math.round(shake.y * scale);
@@ -175,13 +189,19 @@ function drawBackground() {
     0, 0, canvas.width, canvas.height,
   );
   context.setTransform(scale, 0, 0, scale, offsetX, offsetY);
-  drawClockHands(context);
+  if (!prefersStillPicture.matches) {
+    drawRain(context, now, { left: cameraX, right: cameraX + canvas.width / scale });
+    drawMikki(context, now, kitchenWidth);
+  }
+  drawClockHands(context, now);
+  effects.lamps.draw(context);
+  drawJars(context, brokenJars);
 }
 
 // labelOf(player) returns { name, nameColour }
 function drawThings(players, shots, labelOf) {
   effects.drawShots(context, shots);
-  for (const player of players) drawKettle(context, player, { ...labelOf(player), panSwing: effects.panSwingOf(player.id) });
+  for (const player of players) drawKettle(context, player, { ...labelOf(player), panSwing: effects.panSwingOf(player.id), hurt: effects.hurtOf(player.id) });
   effects.drawParticles(context);
   effects.drawTexts(context);
 }
@@ -207,7 +227,7 @@ function drawStartScreen(now, elapsed) {
   const world = demoWorld(seconds, area);
 
   effects.update(world.players, world, elapsed, null);
-  drawBackground();
+  drawBackground(NO_WORLD);
   context.setTransform(demoScale, 0, 0, demoScale, 0, 0);
   drawThings(world.players, world.shots, () => ({ name: '' }));
 }
@@ -257,7 +277,7 @@ function runStep() {
 
 // What a hit does to you is shown at the same late moment as the shot that hit you.
 // Otherwise you would lose heat before the shot reaches you.
-const SHOWN_LATE = ['heat', 'knockedOut', 'knockedOutBy', 'frozen', 'flipped', 'bubble', 'pan'];
+const SHOWN_LATE = ['heat', 'knockedOut', 'knockedOutBy', 'frozen', 'flipped', 'bubble', 'blind', 'pan'];
 
 function showHitsLate(me, world) {
   const lateMe = world.players.find(player => player.id === me.id);
@@ -287,7 +307,7 @@ function receiveWorld(world) {
   recordWorld(world, net.myId);
   const me = world.players.find(player => player.id === net.myId);
   if (!me) return;
-  prediction.correct(me);
+  prediction.correct(me, world.kitchenWidth);
   myName = me.name;   // the server may have cleaned it
 }
 
@@ -300,6 +320,17 @@ function frame(now) {
   wasMenuOpen = isMenuOpen();
   if (wasMenuOpen) drawStartScreen(now, elapsed);
   else playFrame(elapsed);
+}
+
+const NOTICE_SECONDS = 4;
+let lastKitchenWidth = SMALL_KITCHEN;
+let openedAt = -NOTICE_SECONDS;
+
+// True for a few seconds after the old kitchen has opened.
+function isOldKitchenNew({ kitchenWidth }, seconds) {
+  if (kitchenWidth > lastKitchenWidth) openedAt = seconds;
+  lastKitchenWidth = kitchenWidth;
+  return kitchenWidth > SMALL_KITCHEN && seconds - openedAt < NOTICE_SECONDS;
 }
 
 function playFrame(elapsed) {
@@ -319,7 +350,8 @@ function playFrame(elapsed) {
   const shots = ownShots.mixWith(world.shots, me.id);
   effects.update(players, { ...world, shots }, elapsed, me.id);
   const seconds = performance.now() / 1000;
-  drawBackground();
+  drawBackground(world);
+  drawMicrowaveLight(context, me.microwaveWait, seconds);
   drawStove(context, world.stove, seconds);
   drawItems(context, world.items, seconds);
   drawThings(players, shots, player => ({
@@ -331,7 +363,7 @@ function playFrame(elapsed) {
   drawHeader(players, me);
   showScores(players, world.pointsToWin, me.id);
   showGoal(world, world.players.length);
-  showBanner(players, me);
+  showBanner(players, me, isOldKitchenNew(world, seconds));
   showResults(players, world, me.id);
   showDeathReplay(background, seconds, { isKnockedOut: me.knockedOut, isRoundOver: world.winnerId !== 0 });
   playSounds(players, world.winnerId, me);

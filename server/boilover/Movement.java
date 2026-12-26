@@ -24,6 +24,8 @@ public final class Movement {
     private static final double BUBBLE_BRAKE = 4;
     private static final double BUBBLE_CEILING = 60;   // a little below the real one, so that the whole bubble is visible
 
+    private static final int MICROWAVE_WAIT = 300;   // steps until the same kettle can go through again: 5 seconds
+
     static final int LEFT = 1, RIGHT = 2, FLY = 4, DOWN = 8, SHOOT = 16;
 
     private static final double MAX_FALL_SPEED = 620;
@@ -61,6 +63,7 @@ public final class Movement {
 
         p.shotFired = false;
         if (p.reload > 0) p.reload--;
+        if (p.microwaveWait > 0) p.microwaveWait--;
     }
 
     // 1. Sideways speed
@@ -95,7 +98,7 @@ public final class Movement {
 
     // 3. Move sideways, and stop at the walls and solid things
     private static void moveSideways(Player p) {
-        double rightWall = Kitchen.WORLD_WIDTH - Player.WIDTH;
+        double rightWall = p.kitchenWidth - Player.WIDTH;
         p.x += p.vx * DT;
         if (p.x < 0) {
             p.x = 0;
@@ -108,11 +111,23 @@ public final class Movement {
 
         for (Kitchen.Platform platform : Kitchen.PLATFORMS) {
             if (!platform.solid() || !touches(p, platform)) continue;
+            if (Kitchen.MICROWAVES.contains(platform) && p.microwaveWait == 0 && p.vx != 0) {
+                goThroughMicrowave(p, platform);
+                return;
+            }
             // Put the kettle back against the side that it hit
             if (p.vx > 0) p.x = platform.x() - Player.WIDTH;
             else if (p.vx < 0) p.x = platform.x() + platform.w();
             p.vx = 0;
         }
+    }
+
+    /** It keeps its speed, so it leaves the other microwave on the far side. */
+    private static void goThroughMicrowave(Player p, Kitchen.Platform entrance) {
+        int other = 1 - Kitchen.MICROWAVES.indexOf(entrance);
+        Kitchen.Platform exit = Kitchen.MICROWAVES.get(other);
+        p.x = p.vx > 0 ? exit.x() + exit.w() : exit.x() - Player.WIDTH;
+        p.microwaveWait = MICROWAVE_WAIT;
     }
 
     // 4. Move up or down, and land on things
@@ -173,6 +188,7 @@ public final class Movement {
     private static void shoot(Player p, int buttons) {
         p.shotFired = false;
         if (p.reload > 0) p.reload--;
+        if (p.microwaveWait > 0) p.microwaveWait--;
         if ((buttons & SHOOT) != 0 && p.reload == 0 && p.water >= SHOT_WATER) {
             p.water -= SHOT_WATER;
             p.reload = RELOAD_STEPS;

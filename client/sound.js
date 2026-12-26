@@ -45,19 +45,36 @@ const playHit = () => playTone({ from: 220, to: 90, seconds: 0.2, volume: 0.2, s
 const playBoilOver = () => playTone({ from: 500, to: 2200, seconds: 0.6, volume: 0.1 });   // a whistling kettle
 export const playBurst = () => playTone({ from: 190, to: 38, seconds: 0.45, volume: 0.28, shape: 'square' });
 export const playFreeze = () => playTone({ from: 2400, to: 1100, seconds: 0.35, volume: 0.1, shape: 'triangle' });
-// Two pitches that do not fit together sound like metal
 // Breaking glass: a few short high notes, one after another
 export function playShatter() {
   const notes = [3100, 2300, 3600, 1900, 2800];
   notes.forEach((from, i) => playTone({ from, to: from * 0.6, seconds: 0.12, volume: 0.09, shape: 'triangle', wait: i * 0.045 }));
 }
 
+// Two pitches that do not fit together sound like metal
 export function playBlock() {
   playTone({ from: 1480, to: 1400, seconds: 0.5, volume: 0.1, shape: 'triangle' });
   playTone({ from: 2230, to: 2150, seconds: 0.35, volume: 0.07, shape: 'square' });
 }
 export const playTrap = () => playTone({ from: 260, to: 620, seconds: 0.4, volume: 0.12 });
 export const playPop = () => playTone({ from: 900, to: 180, seconds: 0.08, volume: 0.16, shape: 'triangle' });
+// A bang, and then the fizz: many short, very high notes that get quieter
+export function playSodaBurst() {
+  playTone({ from: 260, to: 30, seconds: 0.4, volume: 0.3, shape: 'square' });
+  for (let i = 0; i < 18; i++) {
+    const from = 4200 + (i * 1373) % 3300;
+    playTone({ from, to: from * 0.8, seconds: 0.05, volume: 0.05 * (1 - i / 18), shape: 'sawtooth', wait: 0.05 + i * 0.035 });
+  }
+}
+// A crack, then something wet
+export function playSplat() {
+  playTone({ from: 1500, to: 700, seconds: 0.05, volume: 0.16, shape: 'square' });
+  playTone({ from: 320, to: 70, seconds: 0.25, volume: 0.24, shape: 'triangle', wait: 0.04 });
+}
+export function playMicrowave() {
+  playTone({ from: 300, to: 900, seconds: 0.18, volume: 0.1 });
+  playTone({ from: 1975, to: 1970, seconds: 0.7, volume: 0.13, wait: 0.15 });   // ding
+}
 export const playSlip = () => playTone({ from: 350, to: 1300, seconds: 0.35, volume: 0.13 });
 export const playPickUp = () => playTone({ from: 600, to: 1200, seconds: 0.15, volume: 0.1 });
 function playWin() {

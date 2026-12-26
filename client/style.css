@@ -145,6 +145,10 @@ main:has(#results:not([hidden])) #scores { display: none; }   /* the panel has t
   background: rgb(15 46 48 / 0.95);
   text-align: center;
 }
+/* In the middle of a large screen. On a phone it stays at the bottom, so that you still see your score. */
+@media (min-width: 900px) and (min-height: 501px) {
+  #death { position: fixed; top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+}
 #death h2 { margin: 0 0 6px; color: var(--yellow); font-size: clamp(17px, 3vw, 24px); }
 body:not(.menu-open) main:has(#death:not([hidden]), #results:not([hidden])) :is(#game, #scores) { filter: blur(6px); }
 main:has(#death:not([hidden])) #results { filter: blur(6px); }   /* the replay opens in front of the results */

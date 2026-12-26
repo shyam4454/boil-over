@@ -33,8 +33,10 @@ final class Player {
     int facing = 1;       // -1 is left, 1 is right
     int reload;           // steps until the next shot is possible
     boolean shotFired;    // true if the last step fired a shot
+    int microwaveWait;    // steps until it can go through a microwave again
 
     // Changed by Fight
+    double kitchenWidth = Kitchen.SMALL_WIDTH;   // where the right wall is
     boolean isNew = true;   // has not been given a place in the kitchen yet
     int heat;             // a normal hit adds 2. A kettle that is too hot boils over.
     volatile int score;   // a connection thread reads it when the player comes back
@@ -52,6 +54,7 @@ final class Player {
     int frozenTicks;      // more than 0 while an ice cube holds it
     int flippedTicks;     // more than 0 while it lies on its lid after slipping on soap
     int bubbleTicks;      // more than 0 while it floats in a bubble
+    int blindTicks;       // more than 0 while an egg covers its eyes
     int knockedOutBy;     // the id of the player who boiled it over, or 0 for the stove
 
     /** A message to the browser and back, in milliseconds. See screenDelay. */

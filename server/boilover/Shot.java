@@ -6,6 +6,8 @@ final class Shot {
     private static final double BODY_MARGIN = 4;
     private static final double BUBBLE_RADIUS = 44;           // these two are for the bubble around a kettle
     private static final double BUBBLE_MIDDLE_ABOVE = 4;
+    private static final double LONGEST_MOVE = 300;   // farther than any kettle flies in PLACES_REMEMBERED ticks
+    private static final int TICKS_TO_ARM = Room.TICKS_PER_SECOND;
     private static final double SPEED_AFTER_BOUNCE = 0.85;
     private static final double SPEED_AFTER_SLIDING = 0.92;   // what is left after each tick on the ground
 
@@ -17,9 +19,12 @@ final class Shot {
     int direction;
     double x;
     double y;
+    private final double kitchenWidth;
     private double speed;
     private double vy;
+    private boolean misfired;
     private boolean hasLanded;
+    private int ticksSinceLanding;
     private int ticksLeft;
 
     /**
@@ -42,6 +47,7 @@ final class Shot {
         this.direction = owner.facing;
         this.x = owner.centreX() + direction * Player.WIDTH / 2;
         this.y = owner.centreY();
+        this.kitchenWidth = owner.kitchenWidth;
         this.speed = weapon.speed;
         this.vy = vy;
         this.ticksLeft = weapon.lifeTicks;
@@ -50,16 +56,61 @@ final class Shot {
 
     void move() {
         double bottomBefore = y + weapon.radius;
+        double xBefore = x;
         x += direction * speed * Movement.DT;
+        // Something that you put on the ground stops at a wall. Everything else breaks there.
+        if (weapon.landing == Weapon.Landing.SLIDES && (isOutside() || hitsSolidThing())) {
+            x = xBefore;
+            speed = 0;
+        }
         vy += weapon.gravity * Movement.DT;
         y += vy * Movement.DT;
         if (weapon.landing != Weapon.Landing.STOPS && vy > 0) land(bottomBefore);
+        if (hasLanded) ticksSinceLanding++;
         ticksLeft--;
+    }
+
+    /** A soda can that has been on the ground for a moment. Its owner has time to get away. */
+    boolean isArmed() {
+        return weapon == Weapon.SODA && ticksSinceLanding >= TICKS_TO_ARM;
+    }
+
+    boolean isNear(Player player, double distance) {
+        return Math.hypot(player.centreX() - x, player.centreY() - y) < distance;
+    }
+
+    /** The shooter cannot see, so the shot leaves at a wrong angle and sometimes backwards. */
+    void misfire(boolean isBackwards, double extraSpeedY) {
+        misfired = true;
+        vy += extraSpeedY;
+        if (!isBackwards) return;
+        direction = -direction;
+        x = owner.centreX() + direction * Player.WIDTH / 2;
+    }
+
+    boolean hasMisfired() {
+        return misfired;
+    }
+
+    /** The browser then knows that the can has burst, and not only disappeared. */
+    void rememberBlast(Player trigger) {
+        target = trigger;
+    }
+
+    private boolean isOutside() {
+        return x < 0 || x > kitchenWidth;
     }
 
     /** True if it has flown far enough, or has hit something solid. */
     boolean isFinished() {
-        return ticksLeft <= 0 || x < 0 || x > Kitchen.WORLD_WIDTH || hitsSolidThing();
+        return ticksLeft <= 0 || isOutside() || hitsSolidThing();
+    }
+
+    /** True if the round shot touches this box. */
+    boolean touchesBox(double left, double top, double width, double height) {
+        double nearestX = Math.clamp(x, left, left + width);
+        double nearestY = Math.clamp(y, top, top + height);
+        return Math.hypot(x - nearestX, y - nearestY) < weapon.radius;
     }
 
     /** True if the round shot touches the body, or the bubble around it. client/own-shots.js does the same. */
@@ -71,13 +122,13 @@ final class Shot {
             double middleY = top + Player.HEIGHT / 2 - BUBBLE_MIDDLE_ABOVE;
             return Math.hypot(x - middleX, y - middleY) < weapon.radius + BUBBLE_RADIUS;
         }
-        double nearestX = Math.clamp(x, left + BODY_MARGIN, left + Player.WIDTH - BODY_MARGIN);
-        double nearestY = Math.clamp(y, top + BODY_MARGIN, top + Player.HEIGHT);
-        return Math.hypot(x - nearestX, y - nearestY) < weapon.radius;
+        return touchesBox(left + BODY_MARGIN, top + BODY_MARGIN, Player.WIDTH - 2 * BODY_MARGIN, Player.HEIGHT - BODY_MARGIN);
     }
 
     void rememberHit(Player player) {
         target = player;
+        boolean wentThroughMicrowave = Math.abs(player.xBefore(0) - player.xBefore(ticksBack)) > LONGEST_MOVE;
+        if (wentThroughMicrowave) return;   // the shot ends where the shooter saw it
         targetMovedX = player.xBefore(0) - player.xBefore(ticksBack);
         targetMovedY = player.yBefore(0) - player.yBefore(ticksBack);
     }

@@ -66,7 +66,7 @@ class ItemsTest {
     @Test
     void eachKindOfItemHelpsThePlayerWhoTakesIt() {
         Set<Item.Kind> seen = EnumSet.noneOf(Item.Kind.class);
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < 200; i++) {   // enough to find every kind
             waitForNextItem(List.of());
             Item item = items.all().getFirst();
             Player player = new Player(1);

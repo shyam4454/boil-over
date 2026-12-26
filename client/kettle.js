@@ -1,4 +1,7 @@
 // Draws one kettle: its body, steam, name and heat.
+import { drawFryingPan } from './pan.js';
+import { drawIceBlock } from './ice.js';
+import { drawEggOnFace, drawConfusion } from './egg.js';
 import { ITEM_LOOKS, drawBubble } from './items.js';
 import { WIDTH, HEIGHT, SPEED, RELOAD_STEPS, FLY } from './movement.js';
 
@@ -6,10 +9,13 @@ const FULL_CIRCLE = Math.PI * 2;
 const HITS_TO_BOIL_OVER = 3;   // the same as in Fight.java
 const HEAT_PER_HIT = 2;
 
-const COLOURS = ['#FFC93C', '#FF6A3D', '#6CB8E8', '#F4EBD2', '#A8E06B', '#D9A0E8'];
+const HEAT_TO_BOIL_OVER = HITS_TO_BOIL_OVER * HEAT_PER_HIT;
+
+const COLOURS = ['#FFC93C', '#FF6A3D', '#6CB8E8', '#F4EBD2', '#A8E06B', '#D9A0E8', '#4FD1B5', '#FF9EC4'];
 export const OUTLINE = '#221C18';
 const HOT = '#FF5A3D';
 const PICTURE_SCALE = 0.56;   // the picture below is larger than a kettle in the world
+const PAN_SCALE = 0.95;
 const MAX_TILT = 0.2;         // radians, at top speed
 
 const PUFF_COUNT = 12;
@@ -24,6 +30,13 @@ const TURNING_PART = 0.25;    // of the flip, at its start and at its end. In be
 const BODY = new Path2D('M22 102C14 68 28 44 60 44C92 44 106 68 98 102Z');
 const SPOUT = new Path2D('M88 68L116 44L126 53L99 90Z');
 const HANDLE = new Path2D('M34 46C32 6 88 6 86 46');
+// More of these show with each hit. The last number is the heat that it needs.
+const CRACKS = [
+  { line: new Path2D('M32 60L42 68L36 78L46 86'), heat: 2 },
+  { line: new Path2D('M74 98L68 88L78 82'), heat: 3 },
+  { line: new Path2D('M46 47L52 56L44 62'), heat: 4 },
+  { line: new Path2D('M30 96L40 92L46 99'), heat: 5 },
+];
 const LID = new Path2D('M38 47C44 40 76 40 82 47Z');
 
 export function colourOf(playerId) {
@@ -125,23 +138,12 @@ function drawDizzyStars(context, player) {
 // swing is 1 when it has just hit a shot, and then goes down to 0.
 function drawPan(context, facing, swing) {
   context.save();
-  context.translate(facing * swing * 20, 0);
-  context.translate(facing * 43, -HEIGHT / 2);
-  context.rotate(facing * swing * 0.5);
-  context.translate(-facing * 43, HEIGHT / 2);
-  context.lineCap = 'round';
-  context.strokeStyle = OUTLINE;
-  context.lineWidth = 9;
-  context.beginPath();
-  context.moveTo(facing * 43, -HEIGHT / 2 - 24);
-  context.lineTo(facing * 43, -HEIGHT / 2 - 46);
-  context.stroke();
-  context.fillStyle = swing > 0.5 ? '#FFFFFF' : '#6E8C92';   // it flashes at the hit
-  context.lineWidth = 5;
-  context.beginPath();
-  context.ellipse(facing * 43, -HEIGHT / 2, 9 + swing * 5, 27, 0, 0, FULL_CIRCLE);
-  context.fill();
-  context.stroke();
+  context.scale(facing, 1);   // from here on, the kettle looks to the right
+  context.translate(20, -10);   // the end of the handle, in front of the body
+  context.rotate(0.62 + swing * 0.55);   // it swings around that point
+  context.translate(0, -44 * PAN_SCALE - swing * 8);
+  context.scale(PAN_SCALE, PAN_SCALE);
+  drawFryingPan(context, { width: 0.72, flash: swing });
   context.restore();
 }
 
@@ -184,6 +186,55 @@ function drawMuzzleSteam(context, facing, reload) {
   }
 }
 
+// Red from below, like metal on a fire. hurt is 1 at the moment of a hit, then goes down to 0.
+function drawDamage(context, heat, hurt) {
+  const hotPart = Math.min(1, heat / HEAT_TO_BOIL_OVER);
+  if (hotPart > 0) {
+    const glow = context.createLinearGradient(0, 104, 0, 104 - 75 * hotPart);
+    glow.addColorStop(0, `rgba(255,60,20,${0.45 + 0.5 * hotPart})`);
+    glow.addColorStop(1, 'rgba(255,60,20,0)');
+    context.fillStyle = glow;
+    context.fill(BODY);
+    context.strokeStyle = OUTLINE;
+    context.lineWidth = 3.5;
+    for (const crack of CRACKS) {
+      if (heat >= crack.heat) context.stroke(crack.line);
+    }
+  }
+  if (hurt > 0) {
+    context.fillStyle = hurt > 0.6 ? 'rgba(255,255,255,0.95)' : `rgba(255,40,20,${hurt})`;   // white, then red
+    for (const part of [SPOUT, BODY]) context.fill(part);
+  }
+}
+
+// It closes its eyes for a moment, like this: > <
+function drawHurtEyes(context) {
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 4.5;
+  context.beginPath();
+  for (const [x, side] of [[63, 1], [85, -1]]) {
+    context.moveTo(x - side * 7, 64);
+    context.lineTo(x + side * 6, 72);
+    context.lineTo(x - side * 7, 80);
+  }
+  context.stroke();
+}
+
+// A hot kettle steams from its lid, more with each hit.
+function drawHotSteam(context, heat, id) {
+  const seconds = performance.now() / 1000;
+  const strength = context.globalAlpha;
+  const count = Math.min(6, heat);
+  for (let i = 0; i < count; i++) {
+    const age = (seconds * 0.9 + i / count) % 1;   // 0 at the lid, 1 when it is gone
+    const radius = 6 + age * 11;
+    const x = Math.sin(age * 5 + i * 2 + id) * 9;
+    context.globalAlpha = strength * (1 - age) * 0.8;
+    context.drawImage(puffPicture, x - radius, -HEIGHT - 2 - age * 40 - radius, radius * 2, radius * 2);
+  }
+  context.globalAlpha = strength;
+}
+
 function drawEye(context, x) {
   context.fillStyle = '#FFF';
   context.beginPath();
@@ -208,7 +259,7 @@ export function drawLid(context) {
   context.restore();
 }
 
-function drawBody(context, colour) {
+function drawBody(context, colour, heat, hurt) {
   context.lineCap = 'round';
   context.lineJoin = 'round';
   context.strokeStyle = OUTLINE;
@@ -222,36 +273,21 @@ function drawBody(context, colour) {
     context.stroke(part);
   }
 
+  drawDamage(context, heat, hurt);
   drawLidPart(context);
   context.beginPath();
   context.roundRect(18, 98, 84, 12, 6);   // the base
   context.fill();
 
+  if (hurt > 0) {
+    drawHurtEyes(context);
+    return;
+  }
   drawEye(context, 63);
   drawEye(context, 85);
 }
 
-// The kettle is still visible inside the ice.
-function drawIceBlock(context, player) {
-  context.save();
-  context.translate(player.x + WIDTH / 2, player.y + HEIGHT / 2 - 4);
-  context.fillStyle = 'rgba(150,220,255,0.55)';
-  context.strokeStyle = '#E8F9FF';
-  context.lineWidth = 4;
-  context.beginPath();
-  context.roundRect(-38, -38, 76, 70, 12);
-  context.fill();
-  context.stroke();
-  context.lineCap = 'round';
-  context.beginPath();
-  context.moveTo(-26, -4);
-  context.lineTo(-26, -26);
-  context.lineTo(-8, -26);
-  context.stroke();
-  context.restore();
-}
-
-export function drawKettle(context, player, { name, nameColour, panSwing = 0 }) {
+export function drawKettle(context, player, { name, nameColour, panSwing = 0, hurt = 0 }) {
   if (player.knockedOut) return;   // effects.js draws the cloud of steam
   const isHelpless = player.frozen > 0 || player.flipped > 0 || player.bubble > 0;
   const isFlying = (player.buttons & FLY) !== 0 && player.water > 0 && !isHelpless;
@@ -267,21 +303,35 @@ export function drawKettle(context, player, { name, nameColour, panSwing = 0 }) 
   drawHeat(context, player.heat);
   context.restore();
   drawMuzzleSteam(context, player.facing, player.reload);
-  // The last block uses up the pan, but its swing must still be seen
-  if (player.pan > 0 || panSwing > 0) drawPan(context, player.facing, panSwing);
+  if (player.heat > 0) drawHotSteam(context, player.heat, player.id);
+  context.save();
 
   // Lean around the middle of the kettle, not around its feet
   context.translate(0, -HEIGHT / 2);
   context.rotate(player.vx / SPEED * MAX_TILT);
   if (player.flipped > 0) context.rotate(player.facing * flipAngle(player.flipped));
+  if (hurt > 0) {   // it shakes and is pressed flat for a moment
+    context.translate(Math.sin(hurt * 40) * 6 * hurt, 0);
+    context.scale(1 + hurt * 0.25, 1 - hurt * 0.22);
+  }
   context.translate(0, HEIGHT / 2);
 
   // A negative width turns the picture round. (60, 110) is the bottom centre of the picture.
   context.scale(player.facing * PICTURE_SCALE, PICTURE_SCALE);
   context.translate(-60, -110);
-  drawBody(context, colourOf(player.id));
+  drawBody(context, colourOf(player.id), player.heat, hurt);
+  if (player.blind > 0) drawEggOnFace(context, player.blind);
   context.restore();
-  if (player.frozen > 0) drawIceBlock(context, player);
+  // The last block uses up the pan, but its swing must still be seen
+  if (player.pan > 0 || panSwing > 0) drawPan(context, player.facing, panSwing);
+  context.restore();
+  if (player.frozen > 0) {
+    context.save();
+    context.translate(player.x + WIDTH / 2, player.y + HEIGHT / 2 - 4);
+    drawIceBlock(context);
+    context.restore();
+  }
+  if (player.blind > 0) drawConfusion(context, player.x + WIDTH / 2, player.y - 2, player.blind);
   if (player.flipped > 0) drawDizzyStars(context, player);
   if (player.bubble > 0) drawBubbleAround(context, player);
 }

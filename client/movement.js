@@ -17,13 +17,21 @@ const BUBBLE_CEILING = 60;   // a little below the real one, so that the whole b
 export const DT = 1 / 60;    // one step is one sixtieth of a second
 export const WIDTH = 48;     // size of a kettle
 export const HEIGHT = 48;
-export const WORLD_WIDTH = 3840;
+export const WORLD_WIDTH = 5120;     // with the old kitchen on the right, which is open only when many people play
+export const SMALL_KITCHEN = 3840;
 export const GROUND = 620;
 
 export const SHOT_WATER = 8;     // one shot uses this much of the same water that you fly with
 export const RELOAD_STEPS = 20;  // one third of a second between shots
 
 export const LEFT = 1, RIGHT = 2, FLY = 4, DOWN = 8, SHOOT = 16;
+
+// Fly into the side of one and you come out of the other.
+export const MICROWAVES = [
+  { x: 820, y: 500, w: 170, h: 120, solid: true },
+  { x: 2960, y: 500, w: 170, h: 120, solid: true },
+];
+const MICROWAVE_WAIT = 300;   // steps until the same kettle can go through again: 5 seconds
 
 // x, y, width, height, solid. You can fly up through a shelf that is not solid.
 export const PLATFORMS = [
@@ -37,12 +45,19 @@ export const PLATFORMS = [
   { x: 1766, y: 414, w: 316, h: 13, solid: false },           // pan rail
   { x: 2150, y: 262, w: 350, h: 20, solid: false },           // shelf
   { x: 2620, y: 420, w: 300, h: 13, solid: false },           // pan rail in the breakfast corner
-  { x: 2960, y: 500, w: 170, h: 120, solid: true },           // microwave
+  MICROWAVES[0],
+  MICROWAVES[1],
   { x: 3180, y: 330, w: 300, h: 20, solid: false },           // shelf
   { x: 3240, y: 170, w: 200, h: 20, solid: false },           // high shelf
   { x: 3560, y: 250, w: 230, h: 20, solid: false },           // shelf
+  // From here on: the old kitchen
+  { x: 3960, y: 300, w: 300, h: 20, solid: false },           // shelf
+  { x: 4300, y: 420, w: 316, h: 13, solid: false },           // pan rail
+  { x: 4430, y: 190, w: 220, h: 20, solid: false },           // high shelf
+  { x: 4650, y: 520, w: 96, h: 100, solid: true },            // wooden crate
+  { x: 4700, y: 330, w: 320, h: 20, solid: false },           // shelf
 ];
-export const TAPS = [150, 2400, 3620];
+export const TAPS = [150, 2400, 3620, 4800];
 
 export function newPlayer() {
   return {
@@ -50,6 +65,8 @@ export function newPlayer() {
     facing: 1,          // -1 is left, 1 is right
     reload: 0,          // steps until the next shot is possible
     shotFired: false,   // true if this step fired a shot
+    kitchenWidth: SMALL_KITCHEN,   // where the right wall is. The server decides.
+    microwaveWait: 0,   // steps until it can go through a microwave again
   };
 }
 
@@ -62,12 +79,23 @@ export function isAtTap(p, tap) {
   return Math.abs(p.x + WIDTH / 2 - tap - 60) < 62 && p.y > GROUND - HEIGHT - 70;
 }
 
+// It keeps its speed, so it leaves the other microwave on the far side.
+function goThroughMicrowave(p, entrance) {
+  const exit = entrance === MICROWAVES[0] ? MICROWAVES[1] : MICROWAVES[0];
+  p.x = p.vx > 0 ? exit.x + exit.w : exit.x - WIDTH;
+  p.microwaveWait = MICROWAVE_WAIT;
+}
+
 function moveSideways(p) {
   p.x += p.vx * DT;
   if (p.x < 0) { p.x = 0; p.vx = 0; }
-  if (p.x > WORLD_WIDTH - WIDTH) { p.x = WORLD_WIDTH - WIDTH; p.vx = 0; }
+  if (p.x > p.kitchenWidth - WIDTH) { p.x = p.kitchenWidth - WIDTH; p.vx = 0; }
   for (const r of PLATFORMS) {
     if (r.solid && touches(p, r)) {
+      if (MICROWAVES.includes(r) && p.microwaveWait === 0 && p.vx !== 0) {
+        goThroughMicrowave(p, r);
+        return;
+      }
       if (p.vx > 0) p.x = r.x - WIDTH;
       else if (p.vx < 0) p.x = r.x + r.w;
       p.vx = 0;
@@ -110,6 +138,7 @@ export function stepInBubble(p, buttons) {
 
   p.shotFired = false;
   if (p.reload > 0) p.reload -= 1;
+  if (p.microwaveWait > 0) p.microwaveWait -= 1;
 }
 
 // Moves one player by one step.
@@ -153,6 +182,7 @@ export function step(p, buttons) {
   // 6. Shoot. This only pays for the shot. The server moves it and decides what it hits.
   p.shotFired = false;
   if (p.reload > 0) p.reload -= 1;
+  if (p.microwaveWait > 0) p.microwaveWait -= 1;
   if ((buttons & SHOOT) && p.reload === 0 && p.water >= SHOT_WATER) {
     p.water -= SHOT_WATER;
     p.reload = RELOAD_STEPS;

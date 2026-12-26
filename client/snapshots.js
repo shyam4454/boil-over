@@ -4,20 +4,24 @@
 // a little in the past. Then we usually know the position before and after that moment,
 // and can draw a point between them.
 
+import { SMALL_KITCHEN } from './movement.js';
+
 export const TICKS_PER_SECOND = 60;
 export const DELAY = 6;              // ticks, which is 0.1 seconds: the time between two snapshots, twice
 const CLOCK_CORRECTION = 0.1; // the part of a clock error that we fix with each snapshot
 const TICKS_AT_THE_END = 1.5;     // at least one frame, also when frames are a little uneven
+const LARGEST_MOVE = 300;         // between two snapshots
 const LARGEST_CLOCK_ERROR = 30;   // ticks. After a longer gap, such as a hidden page, jump.
 
 // While you are alone, or before the first message
-export const NO_WORLD = { players: [], shots: [], items: [], stove: 'off', winnerId: 0, secondsToNextRound: 0, secondsLeft: 0, pointsToWin: 0 };
+export const NO_WORLD = { players: [], shots: [], items: [], brokenJars: [], stove: 'off', winnerId: 0, secondsToNextRound: 0, secondsLeft: 0, pointsToWin: 0, kitchenWidth: SMALL_KITCHEN };
 
 function between(start, end, part) {
   return start + (end - start) * part;
 }
 
 function playerBetween(older, newer, part) {
+  if (Math.abs(newer.x - older.x) > LARGEST_MOVE) return older;   // through a microwave, so do not glide there
   if (older.knockedOut !== newer.knockedOut) return older;   // coming back is a jump to another place
   return {
     ...older,
@@ -57,7 +61,7 @@ export function mixWorlds(older, newer, tick) {
 function moveHitsToKettles(world, me) {
   const myTruePlace = world.players.find(player => player.id === me.id) ?? me;
   const shots = world.shots.map(shot => {
-    if (shot.hitId === 0) return shot;
+    if (shot.hitId === 0 || shot.weapon === 'SODA') return shot;   // a can bursts where it stands
     const isMe = shot.hitId === me.id;
     return {
       ...shot,

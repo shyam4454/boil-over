@@ -4,12 +4,14 @@
 // never see exactly the same fight. We keep the server's true positions for a few seconds.
 // We then draw the shooter's own kettle at one moment, and you from a moment earlier.
 //
-// The stove has no screen. When it boils you over, you see the true places on the server.
-import { WIDTH, HEIGHT, WORLD_WIDTH } from './movement.js';
+// The stove and a soda can have no screen. When they boil you over, you see the true places on the server.
+import { WIDTH, HEIGHT } from './movement.js';
 import { WORLD_HEIGHT } from './kitchen.js';
 import { drawKettle } from './kettle.js';
 import { drawShot, Effects } from './effects.js';
 import { drawStove } from './stove.js';
+import { Lamps } from './lamps.js';
+import { drawJars } from './jars.js';
 import { drawClockHands } from './clock.js';
 import { mixWorlds, DELAY, TICKS_PER_SECOND } from './snapshots.js';
 
@@ -25,6 +27,7 @@ const TRUE_PLACE_STRENGTH = 0.35;
 const SMALLEST_VIEW = 420;    // world units
 const LARGEST_VIEW = 1300;
 const SPACE_AROUND = 260;
+const CAN_REACH = 140;        // a little more than BLAST_DISTANCE in Fight.java
 const STOVE_ID = 0;           // in knockedOutBy
 
 const panel = document.getElementById('death');
@@ -36,6 +39,8 @@ const screen = document.getElementById('their-screen');
 const blastScreen = document.getElementById('their-blast');
 const prefersStillPicture = matchMedia('(prefers-reduced-motion: reduce)');
 const explosion = new Effects({ canShake: () => !prefersStillPicture.matches, isSilent: true });
+
+const lamps = new Lamps();   // they hang still here
 
 let recorded = [];        // the newest worlds from the server, oldest first
 let lastDeath = null;
@@ -63,6 +68,18 @@ function delayOf(player) {
   return DELAY + player.ping / 1000 * TICKS_PER_SECOND;
 }
 
+// Null if you did not boil over because of a soda can
+function findBurstCan(world, me) {
+  const isNear = shot => Math.hypot(shot.x - me.x - WIDTH / 2, shot.y - me.y - HEIGHT / 2) < CAN_REACH;
+  return world.shots.find(shot => shot.weapon === 'SODA' && shot.hitId !== 0 && shot.ownerId === me.knockedOutBy && isNear(shot)) ?? null;
+}
+
+function titleOf(shooter, can, myId) {
+  if (!shooter) return 'The stove boiled you over!';
+  if (!can) return `${shooter.name} boiled you over!`;
+  return shooter.id === myId ? 'Your own soda can got you!' : `A soda can from ${shooter.name} got you!`;
+}
+
 // Call this for each world message.
 export function recordWorld(world, myId) {
   const before = recorded.at(-1);
@@ -73,6 +90,7 @@ export function recordWorld(world, myId) {
   const hasJustDied = before && me?.knockedOut && !findPlayer(before, myId)?.knockedOut;
   if (!hasJustDied) return;
   startTime = null;
+  const can = findBurstCan(world, me);
   const shooter = findPlayer(world, me.knockedOutBy);
   if (!shooter && me.knockedOutBy !== STOVE_ID) {   // the shooter has just left
     lastDeath = null;
@@ -82,8 +100,10 @@ export function recordWorld(world, myId) {
     worlds: [...recorded],
     endTick: world.tick - 0.01,   // just before, while your kettle is still there
     me: { id: me.id, name: 'You' },
-    // Null if it was the stove
-    shooter: shooter ? { id: shooter.id, name: shooter.name, isBot: shooter.bot, delay: delayOf(shooter) } : null,
+    can,
+    title: titleOf(shooter, can, myId),
+    // Null if it was the stove or a soda can. Its owner may be far away.
+    shooter: shooter && !can ? { id: shooter.id, name: shooter.name, isBot: shooter.bot, delay: delayOf(shooter) } : null,
   };
 }
 
@@ -96,7 +116,7 @@ export function forgetDeaths() {
 
 // ---- drawing
 
-// Follows both players, or only you if it was the stove
+// Follows both players, or only you if it was the stove or a can
 function chooseView(death, world) {
   const me = findPlayer(world, death.me.id);
   const shooter = death.shooter ? findPlayer(world, death.shooter.id) : me;
@@ -116,12 +136,13 @@ function fitCanvas(canvas) {
 // Clears a canvas and points it at the fight. Returns null if there is nothing to draw on.
 function prepareCanvas(canvas, death, tick) {
   fitCanvas(canvas);
-  const view = chooseView(death, worldAt(death.worlds, tick));
+  const world = worldAt(death.worlds, tick);
+  const view = chooseView(death, world);
   if (canvas.width === 0 || !view) return null;
   const scale = Math.max(canvas.width / view.width, canvas.height / WORLD_HEIGHT);
   const viewWidth = canvas.width / scale;
   const viewHeight = canvas.height / scale;
-  const left = Math.max(0, Math.min(WORLD_WIDTH - viewWidth, view.centreX - viewWidth / 2));
+  const left = Math.max(0, Math.min(world.kitchenWidth - viewWidth, view.centreX - viewWidth / 2));
   const top = Math.max(0, Math.min(WORLD_HEIGHT - viewHeight, view.centreY - viewHeight / 2));
 
   const context = canvas.getContext('2d');
@@ -132,13 +153,15 @@ function prepareCanvas(canvas, death, tick) {
 }
 
 function drawRoom(context, background, world, tick) {
-  context.drawImage(background, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  context.drawImage(background, 0, 0, world.kitchenWidth, WORLD_HEIGHT);
   drawClockHands(context);
+  lamps.draw(context);
+  drawJars(context, world.brokenJars);
   drawStove(context, world.stove, tick / TICKS_PER_SECOND);
 }
 
 // Everything at its true place, because nobody was looking at it from a screen of their own.
-function drawStoveAccident(background, death, tick, isAfterHit) {
+function drawAccident(background, death, tick, isAfterHit) {
   const context = prepareCanvas(screen, death, tick);
   if (!context) return;
   const truth = worldAt(death.worlds, tick);
@@ -147,7 +170,9 @@ function drawStoveAccident(background, death, tick, isAfterHit) {
     const isYou = player.id === death.me.id;
     if (!(isYou && isAfterHit)) drawPlayer(context, truth, player.id, isYou ? death.me.name : player.name);
   }
-  for (const shot of truth.shots) drawShot(context, shot);
+  for (const shot of truth.shots) {
+    if (!(isAfterHit && shot.id === death.can?.id)) drawShot(context, shot);
+  }
 }
 
 // viewer is the player whose screen this is, and other is the player they were fighting.
@@ -185,6 +210,7 @@ function drawExplosion(death, tick, isAfterHit, elapsed) {
     const delay = death.shooter?.delay ?? 0;
     const kettle = findPlayer(worldAt(death.worlds, tick - delay), death.me.id);
     if (kettle) explosion.addBoilOver(kettle);
+    if (death.can) explosion.addSodaBlast(death.can.x, death.can.y);
   }
   explosion.update([], { shots: [], items: [] }, elapsed, null);
   explosion.drawParticles(context);
@@ -205,7 +231,8 @@ function inMilliseconds(ticks) {
   return Math.round(ticks / TICKS_PER_SECOND * 1000);
 }
 
-function explain({ shooter }) {
+function explain({ shooter, can }) {
+  if (can) return 'A can that blinks is ready. It bursts when any kettle comes near, also the one that put it there.';
   if (!shooter) return 'The hobs flash as a warning before they burn. Fly away in time.';
   if (shooter.isBot) return `This is what ${shooter.name} saw. A bot has no delay, so it saw the true places.`;
   return `This is what ${shooter.name} saw, ${inMilliseconds(shooter.delay)} ms behind the server. `
@@ -240,12 +267,12 @@ export function showDeathReplay(background, seconds, { isKnockedOut, isRoundOver
   const ticksPlayed = Math.min(TICKS_SHOWN, (seconds - startTime) * PLAY_SPEED * TICKS_PER_SECOND);
   const tick = endTick - TICKS_SHOWN + ticksPlayed;
 
-  setText(title, `${shooter ? shooter.name : 'The stove'} boiled you over!`);
+  setText(title, lastDeath.title);
   setText(info, explain(lastDeath));
   const isAfterHit = ticksPlayed === TICKS_SHOWN;
   screen.classList.toggle('after-hit', isAfterHit);
   if (shooter) drawFight(background, lastDeath, shooter, me, tick, isAfterHit);
-  else drawStoveAccident(background, lastDeath, tick, isAfterHit);
+  else drawAccident(background, lastDeath, tick, isAfterHit);
   drawExplosion(lastDeath, tick, isAfterHit, elapsed);
 }
 

@@ -1,4 +1,8 @@
 // Draws the items that stand in the kitchen. The server decides where they are and who gets them.
+import { drawSodaCan } from './soda.js';
+import { drawEgg } from './egg.js';
+import { drawFryingPan } from './pan.js';
+import { drawIceCube, drawColdMist } from './ice.js';
 
 const FULL_CIRCLE = Math.PI * 2;
 const OUTLINE = '#221C18';
@@ -22,6 +26,8 @@ export const ITEM_LOOKS = {
   FREEZE: { colour: '#BDEBFF', text: 'Ice cube: freeze somebody' },
   SOAP: { colour: '#C8F0E4', text: 'Soap: make somebody slip' },
   BUBBLE: { colour: '#9FE3F5', text: 'Bubble gun: trap, then shoot' },
+  SODA: { colour: '#FFE3C2', text: 'Soda can: place it and get away!' },
+  EGG: { colour: '#FFD76B', text: 'Eggs: cover their eyes!' },
   TACKS: { colour: '#FF8A8A', text: 'Thumb tacks: two hits each!' },
 };
 
@@ -120,37 +126,6 @@ export function drawToast(context, scale) {
   context.scale(0.68, 0.68);
   context.fill(TOAST);
   context.restore();
-}
-
-function drawSmallPan(context) {
-  context.strokeStyle = OUTLINE;
-  context.lineWidth = 5;
-  context.beginPath();
-  context.moveTo(3, 3);
-  context.lineTo(13, 13);
-  context.stroke();
-  context.fillStyle = OUTLINE;
-  context.beginPath();
-  context.arc(-3, -3, 9, 0, FULL_CIRCLE);
-  context.fill();
-}
-
-// Also the picture of a flying ice cube. size is half of its width.
-export function drawIceCube(context, size) {
-  context.lineJoin = 'round';
-  context.fillStyle = 'rgba(189,235,255,0.95)';
-  context.strokeStyle = '#2F7FB5';
-  context.lineWidth = 3;
-  context.beginPath();
-  context.roundRect(-size, -size, size * 2, size * 2, size * 0.3);
-  context.fill();
-  context.stroke();
-  context.strokeStyle = '#FFFFFF';
-  context.beginPath();
-  context.moveTo(-size * 0.5, size * 0.1);
-  context.lineTo(-size * 0.5, -size * 0.5);
-  context.lineTo(size * 0.2, -size * 0.5);
-  context.stroke();
 }
 
 // Also the picture of the soap on the ground. Its middle is at (0, 0).
@@ -270,11 +245,20 @@ function drawPicture(context, kind) {
     drawSoap(context, 0.8);
   } else if (kind === 'BUBBLE') {
     drawBubbleGun(context);
+  } else if (kind === 'SODA') {
+    context.translate(0, 2);
+    drawSodaCan(context, 0.75);
+  } else if (kind === 'EGG') {
+    context.rotate(0.35);
+    drawEgg(context, 0.8);
   } else if (kind === 'TACKS') {
     context.rotate(-Math.PI / 4);
     drawTack(context, 0.85);
   } else if (kind === 'PAN') {
-    drawSmallPan(context);
+    context.rotate(-Math.PI / 4);
+    context.translate(0, -6);
+    context.scale(0.42, 0.42);
+    drawFryingPan(context);
   } else if (kind === 'JET') {
     drawJet(context);
   } else {
@@ -288,7 +272,8 @@ export function drawItems(context, items, seconds) {
     context.translate(item.x, item.y + Math.sin(seconds * 3 + item.id) * 3);
     context.lineCap = 'round';
     if (item.kind === 'FREEZE') {
-      drawIceCube(context, 17);
+      drawColdMist(context, seconds);
+      drawIceCube(context, 19);
       context.restore();
       continue;
     }

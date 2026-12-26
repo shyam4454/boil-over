@@ -39,11 +39,13 @@ export function showGoal(world, playerCount) {
 
 function knockOutMessage(players, me) {
   if (me.knockedOutBy === 0) return 'The stove boiled you over!';
+  if (me.knockedOutBy === me.id) return 'Your own soda can boiled you over!';
   const shooter = players.find(player => player.id === me.knockedOutBy);
   return shooter ? `${shooter.name} boiled you over!` : 'You boiled over!';   // the shooter may have left
 }
 
-export function showBanner(players, me) {
-  banner.hidden = !me.knockedOut;
+export function showBanner(players, me, isOldKitchenNew) {
+  banner.hidden = !me.knockedOut && !isOldKitchenNew;
   if (me.knockedOut) setText(banner, knockOutMessage(players, me));
+  else if (isOldKitchenNew) setText(banner, 'The old kitchen is open! Fly to the right');
 }

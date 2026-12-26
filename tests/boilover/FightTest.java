@@ -103,14 +103,15 @@ class FightTest {
 
     @Test
     void aBouncyShotStaysAboveTheWorktop() {
+        shooter.x = 1400;   // nothing solid is in the way from here
         Shot shot = new Shot(1, shooter, Weapon.BOUNCY, Weapon.BOUNCY.startSpeedsY[0]);
         int ticks = 0;
-        while (!shot.isFinished() && shot.x < 1100) {
+        while (!shot.isFinished() && shot.x < 2100) {
             shot.move();
             ticks++;
             assertTrue(shot.y + Weapon.BOUNCY.radius <= Kitchen.GROUND, "tick " + ticks);
         }
-        assertTrue(shot.x >= 1100, "it stopped at " + shot.x);
+        assertTrue(shot.x >= 2100, "it stopped at " + shot.x);
     }
 
     @Test
@@ -232,7 +233,7 @@ class FightTest {
         shooter.pingMillis = pingMillis;
         place(target, 460);
         shooter.shotFired = true;
-        target.x = 900;
+        target.x = 700;
         for (int i = 0; i < 8; i++) {
             fight.step(players);
             shooter.shotFired = false;
@@ -245,7 +246,7 @@ class FightTest {
         assertEquals(Fight.HEAT_PER_HIT, heatAfterTheTargetMovesAway(100));
         Shot shot = fight.endedShots().getFirst();
         assertEquals(target.id, shot.hitId());
-        assertEquals(440, shot.targetMovedX(), 0.001);
+        assertEquals(240, shot.targetMovedX(), 0.001);
     }
 
     @Test

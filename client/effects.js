@@ -2,12 +2,17 @@
 //
 // The server sends only positions. We compare each frame with the one before to see
 // what has just happened, and then make small particles. They never change the game.
+import { SodaBlasts, drawPlacedCan } from './soda.js';
+import { Lamps } from './lamps.js';
+import { JARS } from './jars.js';
 import { WIDTH, HEIGHT } from './movement.js';
 import { colourOf, OUTLINE } from './kettle.js';
 import { Blasts } from './blasts.js';
 import { PanBlocks } from './pan-blocks.js';
-import { ITEM_LOOKS, drawToast, drawIceCube, drawSoap, drawTack, drawGrape, drawBubble } from './items.js';
-import { playPickUp, playBlock, playFreeze, playSlip, playTrap, playPop, playBurst, playShatter } from './sound.js';
+import { ITEM_LOOKS, drawToast, drawSoap, drawTack, drawGrape, drawBubble } from './items.js';
+import { drawIceCube } from './ice.js';
+import { drawEgg } from './egg.js';
+import { playPickUp, playBlock, playFreeze, playSlip, playTrap, playPop, playBurst, playShatter, playMicrowave, playSodaBurst, playSplat } from './sound.js';
 
 const FULL_CIRCLE = Math.PI * 2;
 const MOST_PARTICLES = 200;   // keeps old phones fast
@@ -34,6 +39,11 @@ const PEA_GREEN = '#7FD06B';
 const GRAPE_VIOLET = '#8E4FC4';
 const ICE_BLUE = '#BDEBFF';
 const SOAP_PINK = '#FFD3E4';
+const HURT_SECONDS = 0.45;
+const HURT_RED = '#FF6A4D';
+const STRONG_HIT = 4;        // heat, which is two normal hits
+const EGG_YELLOW = '#FFC21F';
+const MICROWAVE_LIGHT = '#8FF0E0';
 const BUBBLE_BLUE = '#BFF0FF';
 const TACK_RED = '#E2353A';
 
@@ -120,6 +130,17 @@ export function drawShot(context, shot) {
     context.restore();
     return;
   }
+  if (shot.weapon === 'EGG') {
+    context.rotate(shot.x * 0.035);
+    drawEgg(context, 1);
+    context.restore();
+    return;
+  }
+  if (shot.weapon === 'SODA') {
+    drawPlacedCan(context, shot, performance.now() / 1000);
+    context.restore();
+    return;
+  }
   if (shot.weapon === 'SOAP') {
     drawSoap(context, 1.1);
     context.restore();
@@ -186,6 +207,7 @@ function splashColour(shot) {
   if (shot.weapon === 'GRAPES') return GRAPE_VIOLET;
   if (shot.weapon === 'FREEZE') return ICE_BLUE;
   if (shot.weapon === 'SOAP') return SOAP_PINK;
+  if (shot.weapon === 'EGG') return EGG_YELLOW;
   if (shot.weapon === 'BUBBLE') return BUBBLE_BLUE;
   if (shot.weapon === 'TACKS') return TACK_RED;
   return colourOf(shot.ownerId);
@@ -200,6 +222,8 @@ export class Effects {
     this.isSilent = isSilent;
     this.canShake = canShake;   // false for people who asked their device for less motion
     this.panBlocks = new PanBlocks();
+    this.lamps = new Lamps();
+    this.sodaBlasts = new SodaBlasts();
     this.blasts = new Blasts(blast => this.addBurst(blast));
     this.clear();
   }
@@ -209,29 +233,41 @@ export class Effects {
     this.texts = [];
     this.blasts.clear();
     this.panBlocks.clear();
+    this.lamps.clear();
+    this.sodaBlasts.clear();
+    this.burstCanIds = new Set();
+    this.hurtTimes = new Map();     // the key is the player id, the value is the seconds left
     this.shakeLeft = 0;     // seconds
     this.lastShots = [];
     this.lastItems = [];
+    this.lastBrokenJars = null;   // null until we know which ones were already broken
     this.lastPlayers = new Map();   // the key is the player id
   }
 
   // Call this once for each frame. myId is null on the start screen.
-  update(players, { shots, items }, seconds, myId) {
+  update(players, { shots, items, brokenJars = [] }, seconds, myId) {
     this.findShotsThatEnded(shots);
+    this.findBurstCans(shots);
     for (const player of players) this.findHits(player, myId);
     this.findTakenItems(items, players);
+    this.findBrokenJars(brokenJars);
     this.lastShots = shots;
     this.lastItems = items;
     this.lastPlayers = new Map(players.map(player => [player.id, player]));
     this.blasts.update(seconds);
     this.panBlocks.update(seconds);
+    this.lamps.update(seconds);
+    this.sodaBlasts.update(seconds);
+    for (const [id, left] of this.hurtTimes) this.hurtTimes.set(id, Math.max(0, left - seconds));
     this.moveParticles(seconds);
     this.moveTexts(seconds);
     this.shakeLeft = Math.max(0, this.shakeLeft - seconds);
   }
 
   drawShots(context, shots) {
-    for (const shot of shots) drawShot(context, shot);
+    for (const shot of shots) {
+      if (!this.burstCanIds.has(shot.id)) drawShot(context, shot);
+    }
   }
 
   // How far to move the picture in this frame, in world units.
@@ -242,6 +278,11 @@ export class Effects {
 
   panSwingOf(playerId) {
     return this.panBlocks.swingOf(playerId);
+  }
+
+  // 1 at the moment of a hit, then down to 0
+  hurtOf(playerId) {
+    return (this.hurtTimes.get(playerId) ?? 0) / HURT_SECONDS;
   }
 
   drawTexts(context) {
@@ -259,6 +300,7 @@ export class Effects {
   }
 
   drawParticles(context) {
+    this.sodaBlasts.draw(context);
     this.blasts.draw(context);
     this.panBlocks.draw(context);
     for (const particle of this.particles) {
@@ -277,8 +319,28 @@ export class Effects {
   findShotsThatEnded(shots) {
     const flyingIds = new Set(shots.map(shot => shot.id));
     for (const shot of this.lastShots) {
-      if (!flyingIds.has(shot.id)) this.addSplash(shot);
+      if (!flyingIds.has(shot.id) && shot.weapon !== 'SODA') this.addSplash(shot);
     }
+  }
+
+  // The server sets hitId when a can bursts. A can that only got too old just disappears.
+  findBurstCans(shots) {
+    for (const shot of shots) {
+      if (shot.weapon !== 'SODA' || shot.hitId === 0 || shot.hitId === undefined || this.burstCanIds.has(shot.id)) continue;
+      this.burstCanIds.add(shot.id);
+      this.addSodaBlast(shot.x, shot.y);
+    }
+  }
+
+  addSodaBlast(x, y) {
+    this.sodaBlasts.add(x, y);
+    this.addText('FIZZ!', '#FFF3DC', x, y - 60);
+    this.addSteam(x, y, 10, 160);
+    if (this.canShake()) {
+      this.shakeLeft = SHAKE_SECONDS;
+      this.lamps.push(x);
+    }
+    if (!this.isSilent) playSodaBurst();
   }
 
   // An item is also gone when a new round starts, so check that a kettle was there.
@@ -293,6 +355,20 @@ export class Effects {
     }
   }
 
+  findBrokenJars(brokenJars) {
+    const before = this.lastBrokenJars ?? brokenJars;
+    for (const i of brokenJars) {
+      if (!before.includes(i)) this.addBrokenJar(JARS[i]);
+    }
+    this.lastBrokenJars = brokenJars;
+  }
+
+  addBrokenJar({ x, y, colour }) {
+    this.addDrops(x + 22, y - 36, 16, 330, colour);
+    this.addDrops(x + 22, y - 36, 18, 420, '#E4F6F3');   // glass
+    playShatter();
+  }
+
   findHits(player, myId) {
     const before = this.lastPlayers.get(player.id);
     if (!before) return;
@@ -301,7 +377,10 @@ export class Effects {
     const hasMovedNormally = Math.abs(player.x - before.x) < LARGEST_MOVE;
     if (player.pan < before.pan && !player.knockedOut && hasMovedNormally) this.addBlock(player, x + player.facing * 48, y);
 
+    if (player.microwaveWait > 0 && before.microwaveWait === 0) this.addMicrowaveTrip(before, player);
     if (player.frozen > 0 && before.frozen === 0) this.addFreeze(x, y);
+    if (player.blind > before.blind) this.addSplat(x, y);
+    if (player.blind > 0 && player.reload > before.reload) this.addText('MISFIRE!', EGG_YELLOW, x, y - 74);
     if (player.flipped > 0 && before.flipped === 0) this.addSlip(x, y);
     if (player.bubble > 0 && before.bubble === 0) this.addTrap(x, y);
     if (player.bubble === 0 && before.bubble > 0) this.addPop(before);
@@ -312,10 +391,14 @@ export class Effects {
     if (boiledOver) {
       this.addBoilOver(before);
     } else {
+      this.hurtTimes.set(player.id, HURT_SECONDS);
       this.addFlash(x, y);
       this.addSteam(x, y, 6, 90);
+      this.addDrops(x, y, 10, 340, HURT_RED);
+      const isStrong = player.heat - before.heat >= STRONG_HIT;
+      this.addText(isStrong ? 'OUCH!' : 'HIT!', HURT_RED, x, y - 74);
     }
-    if (boiledOver && player.knockedOutBy === myId) this.addText('+1', colourOf(myId), x, y - 60);
+    if (boiledOver && player.knockedOutBy === myId && player.id !== myId) this.addText('+1', colourOf(myId), x, y - 60);
     if (player.id === myId) this.feelHit();
   }
 
@@ -323,6 +406,19 @@ export class Effects {
     this.addText('CLANG!', '#FFC93C', x, y - 50);
     this.panBlocks.add(player.id, x, y, player.facing);
     playBlock();
+  }
+
+  addMicrowaveTrip(from, to) {
+    for (const { x, y } of [from, to]) this.addDrops(x + WIDTH / 2, y + HEIGHT / 2, 16, 320, MICROWAVE_LIGHT);
+    this.addText('DING!', MICROWAVE_LIGHT, to.x + WIDTH / 2, to.y - 30);
+    playMicrowave();
+  }
+
+  addSplat(x, y) {
+    this.addText('SPLAT!', EGG_YELLOW, x, y - 50);
+    this.addDrops(x, y - 6, 12, 280, EGG_YELLOW);
+    this.addDrops(x, y - 6, 14, 340, '#FFFDF5');
+    playSplat();
   }
 
   addFreeze(x, y) {
@@ -388,6 +484,7 @@ export class Effects {
   }
 
   addBurst({ x, y, colour, isIce }) {
+    if (this.canShake()) this.lamps.push(x);
     if (isIce) {
       this.addSteam(x, y, 8, 160);   // cold mist
       this.addDrops(x, y, 34, 520, ICE_BLUE);

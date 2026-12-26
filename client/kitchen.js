@@ -1,15 +1,20 @@
 // Draws the kitchen background once, in the world's own measurements.
 // Later drawings cover earlier ones, so the order inside drawKitchen matters.
-import { PLATFORMS, TAPS, WORLD_WIDTH, GROUND } from './movement.js';
-import { drawWallDecorations, drawDecorations, drawLamps } from './decorations.js';
+import { PLATFORMS, MICROWAVES, TAPS, WORLD_WIDTH, GROUND } from './movement.js';
+import { drawWallDecorations, drawDecorations } from './decorations.js';
+import { drawShelf } from './shelves.js';
+import { AREA_STARTS } from './areas.js';
+import { drawLampLight } from './lamps.js';
+import { drawWindows } from './windows.js';
+import { drawOldWall, drawOldWallThings, drawOldThings } from './old-kitchen.js';
 import {
   drawBox, drawLine, fillCircle, fillShape,
-  CREAM, DARK_METAL, DARK_OUTLINE, LIGHT_METAL, OUTLINE, PALE_BLUE, WINDOW_FRAME, WOOD, WOOD_HIGHLIGHT, YELLOW,
+  CREAM, DARK_METAL, DARK_OUTLINE, LIGHT_METAL, OUTLINE, PALE_BLUE, WOOD, WOOD_HIGHLIGHT, YELLOW,
 } from './draw.js';
 
 export const WORLD_HEIGHT = 720;
 
-export const HOBS = [560, 1840, 3270];   // the left side of each one. The same as in Kitchen.java
+export const HOBS = [560, 1840, 3270, 4200];   // the left side of each one. The same as in Kitchen.java
 export const HOB_WIDTH = 210;
 
 const CUPBOARD = '#173F41';
@@ -17,24 +22,9 @@ const CUPBOARD_DOOR = '#1F5052';
 
 // Each area of the kitchen has its own wall, so that you always know where you are.
 const AREAS = [
-  { start: 0, end: 1248, wall: '#1C4A4B', tiles: ['#215455', '#23595A', '#1F5051'] },             // green: cooking
-  { start: 1248, end: 2560, wall: '#23405C', tiles: ['#294A69', '#2C4F70', '#264563'] },          // blue: baking
-  { start: 2560, end: WORLD_WIDTH, wall: '#5A3440', tiles: ['#683E4B', '#6D4250', '#633A47'] },   // red: breakfast
-];
-
-// moonX is measured from the left side of the window.
-const WINDOWS = [
-  { x: 488, moonX: 228 },
-  { x: 1768, moonX: 70 },
-  { x: 2620, moonX: 180 },
-];
-
-// These points are measured from the top left corner of a window.
-const STARS = [[60, 48], [112, 84], [78, 116], [180, 124], [164, 38], [236, 60]];
-const SKYLINE = [
-  [16, 200], [16, 164], [52, 164], [52, 146], [74, 146], [74, 164], [116, 164],
-  [116, 138], [138, 122], [160, 138], [160, 170], [202, 170], [202, 150],
-  [240, 150], [240, 174], [288, 174], [288, 200],
+  { start: AREA_STARTS[0], end: AREA_STARTS[1], wall: '#1C4A4B', tiles: ['#215455', '#23595A', '#1F5051'] },             // green: cooking
+  { start: AREA_STARTS[1], end: AREA_STARTS[2], wall: '#23405C', tiles: ['#294A69', '#2C4F70', '#264563'] },          // blue: baking
+  { start: AREA_STARTS[2], end: AREA_STARTS[3], wall: '#5A3440', tiles: ['#683E4B', '#6D4250', '#633A47'] },   // red: breakfast
 ];
 
 // ---- parts of the kitchen
@@ -76,48 +66,6 @@ function drawPillar(context, x) {
   drawBox(context, { x: x - 14, y: -10, width: 28, height: GROUND + 10, fill: WOOD, outline: OUTLINE, lineWidth: 5 });
   context.fillStyle = WOOD_HIGHLIGHT;
   context.fillRect(x - 9, 0, 5, GROUND);
-}
-
-function drawWindow(context, { x, moonX }) {
-  const top = 112;
-  const glassLeft = x + 16;
-  const glassTop = top + 16;
-
-  const sky = context.createLinearGradient(0, glassTop, 0, 312);
-  sky.addColorStop(0, '#0E2038');
-  sky.addColorStop(1, '#254A6B');
-
-  drawBox(context, { x, y: top, width: 304, height: 216, radius: 10, fill: WINDOW_FRAME });
-  drawBox(context, { x: glassLeft, y: glassTop, width: 272, height: 184, fill: sky });
-
-  fillCircle(context, x + moonX, 182, 26, '#FFE9A8');
-  for (const [starX, starY] of STARS) {
-    fillCircle(context, x + starX, top + starY, 2, '#FFFFFFCC');
-  }
-
-  fillShape(context, SKYLINE, x, top, '#0A1829');
-  context.fillStyle = YELLOW;
-  for (const lightX of [124, 144, 214]) {
-    context.fillRect(x + lightX, 274, 9, 11);
-  }
-
-  // The bar down the middle, then a pale shine across the glass
-  context.fillStyle = WINDOW_FRAME;
-  context.fillRect(x + 147, glassTop, 10, 184);
-  fillShape(context, [[0, 0], [94, 0], [0, 122]], glassLeft, glassTop, '#FFFFFF10');
-}
-
-function drawShelf(context, shelf) {
-  for (const offset of [36, shelf.w - 52]) {
-    const x = shelf.x + offset;
-    const bracket = [[x, shelf.y + 20], [x, shelf.y + 46], [x + 16, shelf.y + 46]];
-    drawLine(context, bracket, OUTLINE, 7);
-  }
-  drawBox(context, {
-    x: shelf.x, y: shelf.y, width: shelf.w, height: shelf.h, radius: 5, fill: WOOD, outline: OUTLINE,
-  });
-  context.fillStyle = WOOD_HIGHLIGHT;
-  context.fillRect(shelf.x + 5, shelf.y + 4, shelf.w - 10, 4);
 }
 
 function drawPan(context, x, y, size) {
@@ -171,8 +119,8 @@ function drawCupboards(context) {
   }
 }
 
-function drawMicrowave(context) {
-  const { x, y, w, h } = PLATFORMS.find(platform => platform.solid && platform.x === 2960);
+// microwave.js draws the light behind the door.
+function drawMicrowave(context, { x, y, w, h }) {
   drawBox(context, { x, y, width: w, height: h + 2, radius: 12, fill: LIGHT_METAL, outline: OUTLINE, lineWidth: 5 });
   drawBox(context, { x: x + 14, y: y + 16, width: 104, height: 84, radius: 8, fill: '#142B33', outline: OUTLINE });
   fillShape(context, [[0, 0], [40, 0], [0, 50]], x + 20, y + 22, '#FFFFFF18');
@@ -218,19 +166,23 @@ function drawTap(context, x) {
   context.stroke();
 }
 
-export function drawKitchen(context) {
+// sky comes from windows.js. It always draws the old kitchen too. If that is closed, the canvas ends before it.
+export function drawKitchen(context, sky) {
   for (const area of AREAS) drawWall(context, area);
+  drawOldWall(context);
   drawWallShadow(context);
-  for (const kitchenWindow of WINDOWS) drawWindow(context, kitchenWindow);
+  drawWindows(context, sky);
   drawWallDecorations(context);
-  for (const area of AREAS.slice(1)) drawPillar(context, area.start);
-  drawLamps(context);
+  drawOldWallThings(context);
+  for (const x of AREA_STARTS.slice(1)) drawPillar(context, x);
+  drawLampLight(context);
   drawShelvesAndRails(context);
   drawFridge(context);
-  drawMicrowave(context);
+  for (const microwave of MICROWAVES) drawMicrowave(context, microwave);
   drawCupboards(context);
   drawWorktop(context);
   drawHobs(context);
   drawDecorations(context);
+  drawOldThings(context);
   for (const tapX of TAPS) drawTap(context, tapX);
 }

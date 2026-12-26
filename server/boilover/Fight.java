@@ -20,33 +20,47 @@ final class Fight {
     static final int FREEZE_TICKS = 2 * Room.TICKS_PER_SECOND;
     static final int FLIP_TICKS = 5 * Room.TICKS_PER_SECOND / 4;
     static final int BUBBLE_TICKS = 3 * Room.TICKS_PER_SECOND;
+    static final int BLIND_TICKS = 4 * Room.TICKS_PER_SECOND;    // client/egg.js uses it too
     static final int SAFE_TICKS = 90;                            // 1.5 seconds without hits after a start
     static final int LONGEST_PAUSE_TICKS = 15 * Room.TICKS_PER_SECOND;    // between two rounds
 
     /** Held by a browser after its player has pressed Replay. Movement does not use it. */
     static final int REPLAY = 32;
 
+    /** Between the middle of a soda can and the middle of a kettle. client/soda.js draws both. */
+    static final double TRIGGER_DISTANCE = 75;
+    static final double BLAST_DISTANCE = 130;
+
+    private static final double CHANCE_OF_BACKWARDS = 0.35;
+    private static final double LEAST_MISFIRE = 200;   // speed up or down
+    private static final double MOST_MISFIRE = 560;
     private static final double PUSH_UP = 150;
     private static final double BURN_JUMP = 420;
     private static final double SLIP_JUMP = 330;
     private static final double SLIP_SPEED = 300;
     private static final int TICKS_BETWEEN_BURNS = 45;
-    private static final double[] START_PLACES = {100, 700, 1000, 1500, 2000, 2350, 2700, 3150, 3750};
+    private static final double[] START_PLACES = {100, 700, 1000, 1500, 2000, 2350, 2700, 3150, 3750, 3950, 4480, 5030};
+    static final int PEOPLE_FOR_LARGE_KITCHEN = 6;
 
     private final List<Shot> shots = new ArrayList<>();
     private final List<Shot> endedShots = new ArrayList<>();   // since the last message to the browsers
+    private final RandomGenerator random;
     private final Items items;
     private final GameLength length;
     private int ticksLeft;     // only for a round that ends after some minutes
     private final Stove stove = new Stove();
+    private final Jars jars;
     private long lastShotId;
+    private double kitchenWidth = Kitchen.SMALL_WIDTH;   // changes only between two rounds
     private Player winner;     // null while a round is being played
     private int pauseTicks;
     private volatile int round = 1;   // only the game loop changes it, but connection threads read it
 
     /** Tests give a random with a seed, so that every run is the same. */
     Fight(RandomGenerator random, GameLength length) {
+        this.random = random;
         items = new Items(random);
+        jars = new Jars(random);
         this.length = length;
         ticksLeft = length.ticks;
     }
@@ -68,6 +82,9 @@ final class Fight {
             else continueBurst(player);
         }
         moveShots(players);
+        burstCans(players);
+        if (winner != null) shots.clear();
+        jars.step(shots, items);
         items.step(players);
         stove.step();
         burnPlayers(players);
@@ -114,6 +131,14 @@ final class Fight {
         return items.all();
     }
 
+    List<Integer> brokenJars() {
+        return jars.broken();
+    }
+
+    double kitchenWidth() {
+        return kitchenWidth;
+    }
+
     Stove.State stoveState() {
         return stove.state();
     }
@@ -152,6 +177,7 @@ final class Fight {
         if (player.weaponTicks > 0) player.weaponTicks--;
         if (player.weaponTicks == 0) player.weapon = Weapon.DROP;
         if (player.burnTicks > 0) player.burnTicks--;
+        if (player.blindTicks > 0) player.blindTicks--;
         if (!player.isKnockedOut()) return;
         player.respawnTicks--;
         if (!player.isKnockedOut()) putAtStart(player, players);
@@ -181,13 +207,21 @@ final class Fight {
 
     private void fire(Player player) {
         for (double speedY : player.weapon.startSpeedsY) {
-            shots.add(new Shot(++lastShotId, player, player.weapon, speedY));
+            Shot shot = new Shot(++lastShotId, player, player.weapon, speedY);
+            if (player.blindTicks > 0) misfire(shot);
+            shots.add(shot);
         }
+    }
+
+    private void misfire(Shot shot) {
+        double extraSpeedY = random.nextDouble(LEAST_MISFIRE, MOST_MISFIRE);
+        if (random.nextBoolean()) extraSpeedY = -extraSpeedY;
+        shot.misfire(random.nextDouble() < CHANCE_OF_BACKWARDS, extraSpeedY);
     }
 
     private void burnPlayers(List<Player> players) {
         for (Player player : players) {
-            boolean canBurn = !player.isKnockedOut() && !player.isSafe() && player.burnTicks == 0;
+            boolean canBurn = canBeHurt(player) && player.burnTicks == 0;
             if (!canBurn || !stove.burns(player)) continue;
             player.burnTicks = TICKS_BETWEEN_BURNS;
             player.vy = -BURN_JUMP;
@@ -211,12 +245,40 @@ final class Fight {
         }
         shots.removeAll(finished);
         endedShots.addAll(finished);
-        if (winner != null) shots.clear();
+    }
+
+    /** A soda can bursts when any kettle comes near, and boils over every kettle around it. That includes its owner. */
+    private void burstCans(List<Player> players) {
+        List<Shot> burst = new ArrayList<>();
+        for (Shot can : shots) {
+            if (!can.isArmed()) continue;
+            Player trigger = players.stream()
+                .filter(player -> canBeHurt(player) && can.isNear(player, TRIGGER_DISTANCE))
+                .findFirst().orElse(null);
+            if (trigger == null) continue;
+            can.rememberBlast(trigger);
+            burst.add(can);
+            for (Player player : players) {
+                if (canBeHurt(player) && can.isNear(player, BLAST_DISTANCE)) hurtWithCan(can, player);
+            }
+        }
+        shots.removeAll(burst);
+        endedShots.addAll(burst);
+    }
+
+    private void hurtWithCan(Shot can, Player player) {
+        heatUp(player, can.weapon.heat, can.owner.id);
+        if (player != can.owner) givePoint(can.owner);
+    }
+
+    private static boolean canBeHurt(Player player) {
+        return !player.isKnockedOut() && !player.isSafe();
     }
 
     private static Player findTarget(Shot shot, List<Player> players) {
+        if (shot.weapon == Weapon.SODA) return null;   // see burstCans
         for (Player player : players) {
-            boolean canBeHit = player != shot.owner && !player.isKnockedOut() && !player.isSafe();
+            boolean canBeHit = player != shot.owner && canBeHurt(player);
             boolean isTrappedAlready = shot.weapon == Weapon.BUBBLE && player.isInBubble();
             if (canBeHit && !isTrappedAlready && shot.touches(player)) return player;
         }
@@ -236,14 +298,17 @@ final class Fight {
         if (shot.weapon == Weapon.FREEZE) freeze(target);
         if (shot.weapon == Weapon.SOAP) flip(target);
         if (shot.weapon == Weapon.BUBBLE) trap(target);
+        if (shot.weapon == Weapon.EGG) target.blindTicks = BLIND_TICKS;
         // Any shot at a kettle that is trapped in a bubble boils it over at once
         int heat = wasInBubble ? HEAT_TO_BOIL_OVER : shot.weapon.heat;
         heatUp(target, heat, shot.owner.id);
-        if (!target.isKnockedOut()) return;
+        if (target.isKnockedOut()) givePoint(shot.owner);
+    }
 
-        shot.owner.score++;
-        boolean hasEnoughPoints = !length.isTimed() && shot.owner.score >= length.points;
-        if (hasEnoughPoints && winner == null) endRound(shot.owner);
+    private void givePoint(Player player) {
+        player.score++;
+        boolean hasEnoughPoints = !length.isTimed() && player.score >= length.points;
+        if (hasEnoughPoints && winner == null) endRound(player);
     }
 
     private static void freeze(Player target) {
@@ -269,7 +334,7 @@ final class Fight {
         target.vy = -SLIP_JUMP;
     }
 
-    /** byId is the player who did it, or 0 for the stove. */
+    /** byId is the player who did it, or 0 for the stove. With a soda can it can be the target itself. */
     private static void heatUp(Player target, int heat, int byId) {
         target.heat = Math.min(HEAT_TO_BOIL_OVER, target.heat + heat);
         if (target.heat < HEAT_TO_BOIL_OVER) return;
@@ -283,17 +348,26 @@ final class Fight {
         pauseTicks = 0;
         ticksLeft = length.ticks;
         round = round + 1;
+        kitchenWidth = widthFor(players);
         shots.clear();
-        items.clear();
+        items.restart(kitchenWidth);
         stove.restart();
+        jars.restart();
         for (Player player : players) {
             player.score = 0;
             putAtStart(player, players);
         }
     }
 
-    private static void putAtStart(Player player, List<Player> players) {
+    /** Everybody is put at a new place right after this, so nobody can be left behind the wall. */
+    private static double widthFor(List<Player> players) {
+        long people = players.stream().filter(player -> !player.isBot).count();
+        return people >= PEOPLE_FOR_LARGE_KITCHEN ? Kitchen.WORLD_WIDTH : Kitchen.SMALL_WIDTH;
+    }
+
+    private void putAtStart(Player player, List<Player> players) {
         player.isNew = false;
+        player.kitchenWidth = kitchenWidth;
         player.x = safestStart(player, players);
         player.y = Kitchen.GROUND - Player.HEIGHT;
         player.vx = 0;
@@ -303,6 +377,7 @@ final class Fight {
         player.heat = 0;
         player.reload = 0;
         player.shotFired = false;
+        player.microwaveWait = 0;
         player.respawnTicks = 0;
         player.weapon = Weapon.DROP;
         player.weaponTicks = 0;
@@ -312,6 +387,7 @@ final class Fight {
         player.flippedTicks = 0;
         player.bubbleTicks = 0;
         player.burnTicks = 0;
+        player.blindTicks = 0;
         player.safeTicks = SAFE_TICKS;
     }
 
@@ -320,6 +396,7 @@ final class Fight {
         double best = START_PLACES[0];
         double bestDistance = -1;
         for (double place : START_PLACES) {
+            if (place > player.kitchenWidth) continue;
             double nearest = Kitchen.WORLD_WIDTH;
             for (Player other : players) {
                 if (other != player && !other.isNew && !other.isKnockedOut()) nearest = Math.min(nearest, Math.abs(other.x - place));
