@@ -7,7 +7,8 @@ const menuMessage = document.getElementById('menu-message');
 const startForm = document.getElementById('start-form');
 const nameBox = document.getElementById('name');
 const createButton = document.getElementById('create');
-const botsButton = document.getElementById('bots');
+const easyButton = document.getElementById('easy');
+const normalButton = document.getElementById('normal');
 const practiseButton = document.getElementById('practise');
 const inviteButton = document.getElementById('invite');
 const endButton = document.getElementById('end');
@@ -31,7 +32,8 @@ function openMenu(message) {
   // A friend who opens an invite link needs only one button
   const isInvited = roomInAddress() !== null;
   createButton.textContent = isInvited ? 'Join game' : 'Play with friends';
-  botsButton.hidden = isInvited;
+  easyButton.hidden = isInvited;
+  normalButton.hidden = isInvited;
   practiseButton.hidden = isInvited;
 
   menuMessage.textContent = message;
@@ -94,17 +96,21 @@ export function startMenu({ joinRoom, practise, endGame }) {
     joinRoom(code, chosenName());
   }
 
-  async function createAndEnter(options) {
-    createButton.disabled = botsButton.disabled = true;   // a double click must not make two rooms
+  function setButtonsDisabled(isDisabled) {
+    for (const button of [createButton, easyButton, normalButton]) button.disabled = isDisabled;
+  }
+
+  async function createAndEnter(bots) {
+    setButtonsDisabled(true);   // a double click must not make two rooms
     try {
-      const code = await createRoom(options);
+      const code = await createRoom(bots);
       setRoomInAddress(code);
       enter(code);
     } catch (error) {
       console.error('Could not create a room', error);
       menuMessage.textContent = 'Could not create a game. Please try again in a minute.';
     } finally {
-      createButton.disabled = botsButton.disabled = false;
+      setButtonsDisabled(false);
     }
   }
 
@@ -113,9 +119,10 @@ export function startMenu({ joinRoom, practise, endGame }) {
     event.preventDefault();   // do not load the page again
     const code = roomInAddress();
     if (code) enter(code);
-    else createAndEnter({ withBots: false });
+    else createAndEnter('NONE');
   });
-  botsButton.addEventListener('click', () => createAndEnter({ withBots: true }));
+  easyButton.addEventListener('click', () => createAndEnter('EASY'));
+  normalButton.addEventListener('click', () => createAndEnter('NORMAL'));
   practiseButton.addEventListener('click', () => {
     closeMenu();
     practise(chosenName());

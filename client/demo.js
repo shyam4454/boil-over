@@ -18,7 +18,7 @@ function hoveringKettle(id, seconds, { x, y, facing, height }) {
     x: x - WIDTH / 2 + Math.cos(angle * 0.5) * 18,
     y: y - HEIGHT / 2 + Math.sin(angle) * height,
     vx: -Math.sin(angle * 0.5) * 160,   // only makes it lean
-    buttons: Math.cos(angle) < 0.35 ? FLY : 0,   // steam while it goes up
+    weapon: 'DROP', pan: 0, buttons: Math.cos(angle) < 0.35 ? FLY : 0,   // steam while it goes up
     water: 100, heat: 0, reload: 0, knockedOut: false, safe: false,
   };
 }
@@ -44,6 +44,6 @@ export function demoWorld(seconds, area) {
   const target = players[1 - shooterIndex];
   const x = shooter.x + WIDTH / 2 + shooter.facing * (WIDTH / 2 + SHOT_SPEED * (seconds - shotTime));
   const hasArrived = (target.x + WIDTH / 2 - x) * shooter.facing < WIDTH / 2;
-  const shot = { id: turn, ownerId: shooter.id, direction: shooter.facing, x, y: shooter.y + HEIGHT / 2 };
-  return { players, shots: hasArrived ? [] : [shot] };
+  const shot = { id: turn, ownerId: shooter.id, weapon: 'DROP', direction: shooter.facing, x, y: shooter.y + HEIGHT / 2 };
+  return { players, shots: hasArrived ? [] : [shot], items: [] };
 }

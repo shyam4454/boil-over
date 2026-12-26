@@ -8,7 +8,7 @@ const KEEP_ERROR = 0.85;     // the part of a visible error that is left after e
 const LARGEST_SLIDE = 200;   // for a larger error, jump. A long slide through shelves looks worse.
 
 // Decided only by the server. We never guess these.
-const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, safe: false };
+const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, knockedOutBy: 0, safe: false, weapon: 'DROP', pan: 0 };
 
 export class Prediction {
   constructor() {
@@ -51,9 +51,9 @@ export class Prediction {
     this.forgetUsedInputs(fromServer.inputsUsed);
 
     const { x, y, vx, vy, water, onGround, facing, reload } = fromServer;
-    const { heat, score, knockedOut, safe } = fromServer;
-    Object.assign(this.player, { x, y, vx, vy, water, onGround, facing, reload, heat, score, knockedOut, safe });
-    if (!knockedOut) {
+    Object.assign(this.player, { x, y, vx, vy, water, onGround, facing, reload });
+    for (const key of Object.keys(FIGHT_DEFAULTS)) this.player[key] = fromServer[key];
+    if (!this.player.knockedOut) {
       for (const buttons of this.unusedInputs) step(this.player, buttons);
     }
 

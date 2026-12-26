@@ -1,4 +1,4 @@
-// Measures how many rooms one server can run. Each room has one real connection and three bots.
+// Measures how many rooms one server can run. Each room has one real connection and four bots.
 // 1. Start the server with space for many rooms:
 //      java -jar target/boil-over.jar --boilover.max-rooms=2000
 // 2. Run:  node tools/load-test.mjs 100     (for more than 100 rooms, run it several times at once)
@@ -15,7 +15,7 @@ let characters = 0;
 let closed = 0;
 
 async function openRoom() {
-  const response = await fetch(`http://${address}/api/rooms?bots=true`, { method: 'POST' });
+  const response = await fetch(`http://${address}/api/rooms?bots=NORMAL`, { method: 'POST' });
   if (!response.ok) throw new Error(`Could not create a room: ${response.status}`);
   const { code } = await response.json();
   const socket = new WebSocket(`ws://${address}/play?room=${code}`);

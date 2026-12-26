@@ -16,6 +16,13 @@ export function showScores(players, myId) {
   setText(scoreList, best.map(player => `${player.name}${player.id === myId ? ' (you)' : ''}  ${player.score}`).join('\n'));
 }
 
-export function showBanner(me) {
+function knockOutMessage(players, me) {
+  if (me.knockedOutBy === 0) return 'The stove boiled you over!';
+  const shooter = players.find(player => player.id === me.knockedOutBy);
+  return shooter ? `${shooter.name} boiled you over!` : 'You boiled over!';   // the shooter may have left
+}
+
+export function showBanner(players, me) {
   banner.hidden = !me.knockedOut;
+  if (me.knockedOut) setText(banner, knockOutMessage(players, me));
 }

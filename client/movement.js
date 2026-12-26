@@ -10,7 +10,7 @@ export const TANK = 6;       // seconds of flying with a full tank
 export const DT = 1 / 60;    // one step is one sixtieth of a second
 export const WIDTH = 48;     // size of a kettle
 export const HEIGHT = 48;
-export const WORLD_WIDTH = 2560;
+export const WORLD_WIDTH = 3840;
 export const GROUND = 620;
 
 export const SHOT_WATER = 8;     // one shot uses this much of the same water that you fly with
@@ -28,8 +28,13 @@ export const PLATFORMS = [
   { x: 1380, y: 306, w: 320, h: 20, solid: false },           // shelf
   { x: 1766, y: 414, w: 316, h: 13, solid: false },           // pan rail
   { x: 2150, y: 262, w: 350, h: 20, solid: false },           // shelf
+  { x: 2620, y: 420, w: 300, h: 13, solid: false },           // pan rail in the breakfast corner
+  { x: 2960, y: 500, w: 170, h: 120, solid: true },           // microwave
+  { x: 3180, y: 330, w: 300, h: 20, solid: false },           // shelf
+  { x: 3240, y: 170, w: 200, h: 20, solid: false },           // high shelf
+  { x: 3560, y: 250, w: 230, h: 20, solid: false },           // shelf
 ];
-export const TAPS = [150, 2400];
+export const TAPS = [150, 2400, 3620];
 
 export function newPlayer() {
   return {

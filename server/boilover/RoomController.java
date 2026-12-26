@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** The Create game and Play with bots buttons call this. Joining a room happens in PlaySocket. */
+/** The buttons on the start screen call this. Joining a room happens in PlaySocket. */
 @RestController
 class RoomController {
     /** Spring turns this into JSON, for example {"code":"K7RMW2QX"}. */
@@ -22,7 +22,7 @@ class RoomController {
 
     @PostMapping("/api/rooms")
     @ResponseStatus(HttpStatus.CREATED)
-    NewRoom create(@RequestParam(defaultValue = "false") boolean bots) {
+    NewRoom create(@RequestParam(defaultValue = "NONE") BotLevel bots) {
         return rooms.create(bots)
             .map(room -> new NewRoom(room.code))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Too many rooms"));

@@ -13,16 +13,16 @@ const SILENCE_CHECK_INTERVAL = 1000;
 
 // For testing only: open the page with ?delay=200 to add 200 milliseconds to every round trip.
 const LONGEST_TEST_DELAY = 2000;
-const testDelay = Math.min(LONGEST_TEST_DELAY, Number(new URLSearchParams(location.search).get('delay')) || 0);
+export const testDelay = Math.min(LONGEST_TEST_DELAY, Number(new URLSearchParams(location.search).get('delay')) || 0);
 
 function afterTestDelay(action) {
   if (testDelay > 0) setTimeout(action, testDelay / 2);   // half on the way there, half on the way back
   else action();
 }
 
-// Asks the server for a new room and returns its code. Throws an Error if there is none.
-export async function createRoom({ withBots }) {
-  const response = await fetch(`/api/rooms?bots=${withBots}`, { method: 'POST' });
+// Asks the server for a new room and returns its code. bots is 'NONE', 'EASY' or 'NORMAL'. Throws an Error if there is none.
+export async function createRoom(bots) {
+  const response = await fetch(`/api/rooms?bots=${bots}`, { method: 'POST' });
   if (!response.ok) throw new Error(`The server answered ${response.status}`);
   const room = await response.json();
   return room.code;

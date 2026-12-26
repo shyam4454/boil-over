@@ -1,6 +1,7 @@
 package boilover;
 
 import java.util.List;
+import java.util.Locale;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The messages that browsers receive. Jackson turns each record into JSON with the same names. */
@@ -16,7 +17,7 @@ final class Messages {
     /** winnerId is 0 while a round is being played. */
     private record World(
         String type, long tick, int winnerId, int secondsToNextRound,
-        List<PlayerView> players, List<ShotView> shots
+        List<PlayerView> players, List<ShotView> shots, List<Item> items, String stove
     ) {
     }
 
@@ -24,20 +25,20 @@ final class Messages {
         int id, String name, boolean bot,
         double x, double y, double vx, double vy, double water, boolean onGround, int facing, int reload,
         int buttons, long inputsUsed,
-        int heat, int score, boolean knockedOut, boolean safe
+        int heat, int score, boolean knockedOut, int knockedOutBy, boolean safe, Weapon weapon, int pan, int ping
     ) {
         static PlayerView of(Player p) {
             return new PlayerView(
                 p.id, p.name, p.isBot,
                 p.x, p.y, p.vx, p.vy, p.water, p.onGround, p.facing, p.reload,
                 p.buttons, p.inputs.used(),
-                p.heat, p.score, p.isKnockedOut(), p.isSafe());
+                p.heat, p.score, p.isKnockedOut(), p.knockedOutBy, p.isSafe(), p.weapon, p.panBlocks, p.pingMillis);
         }
     }
 
-    private record ShotView(long id, int ownerId, int direction, double x, double y) {
+    private record ShotView(long id, int ownerId, Weapon weapon, int direction, double x, double y) {
         static ShotView of(Shot shot) {
-            return new ShotView(shot.id, shot.owner.id, shot.direction, shot.x, shot.y);
+            return new ShotView(shot.id, shot.owner.id, shot.weapon, shot.direction, shot.x, shot.y);
         }
     }
 
@@ -56,7 +57,8 @@ final class Messages {
         int winnerId = fight.winner() == null ? 0 : fight.winner().id;
         List<PlayerView> playerViews = players.stream().map(PlayerView::of).toList();
         List<ShotView> shotViews = fight.shots().stream().map(ShotView::of).toList();
-        return JSON.writeValueAsString(
-            new World("world", tick, winnerId, fight.secondsToNextRound(), playerViews, shotViews));
+        String stove = fight.stoveState().name().toLowerCase(Locale.ROOT);
+        return JSON.writeValueAsString(new World(
+            "world", tick, winnerId, fight.secondsToNextRound(), playerViews, shotViews, fight.items(), stove));
     }
 }

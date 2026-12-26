@@ -3,14 +3,18 @@ import { DT, WIDTH, WORLD_WIDTH, LEFT, RIGHT, FLY, DOWN, SHOOT } from './movemen
 import { drawKitchen, WORLD_HEIGHT } from './kitchen.js';
 import { drawKettle } from './kettle.js';
 import { Effects } from './effects.js';
+import { drawArrows } from './arrows.js';
+import { drawItems } from './items.js';
+import { drawStove } from './stove.js';
 import { demoWorld } from './demo.js';
 import { showScores, showBanner } from './scene.js';
 import { showResults, replayBit } from './results.js';
-import { net, connect, disconnect, sendButtons } from './net.js';
+import { recordWorld, showDeathReplay, forgetDeaths } from './death-replay.js';
+import { net, connect, disconnect, sendButtons, testDelay } from './net.js';
 import { playSounds } from './sound.js';
 import { startMenu, showRefused, isMenuOpen } from './menu.js';
 import { Prediction } from './prediction.js';
-import { Snapshots } from './snapshots.js';
+import { Snapshots, NO_WORLD } from './snapshots.js';
 
 const canvas = document.getElementById('game');
 const context = canvas.getContext('2d');
@@ -109,6 +113,7 @@ function readButtons() {
 
 const NAME_COLOUR = '#FFF7E3';
 const MY_NAME_COLOUR = '#FFC93C';   // so that you find yourself quickly
+const WIDEST_BACKGROUND = 8000;     // pixels. Phones and tablets refuse a much larger picture.
 const CAMERA_FOLLOW = 0.12;   // the part of the remaining distance that the camera moves each frame
 
 let scale = 1;           // screen pixels for one unit in the world
@@ -117,16 +122,18 @@ let cameraX = 0;
 
 function resize() {
   const box = canvas.getBoundingClientRect();
+  if (box.width === 0 || box.height === 0) return;   // nothing can be drawn while the page is hidden
   const pixelRatio = Math.min(2, devicePixelRatio || 1);   // more than 2 costs time and looks the same
   canvas.width = Math.round(box.width * pixelRatio);
   canvas.height = Math.round(box.height * pixelRatio);
   scale = canvas.height / WORLD_HEIGHT;
 
   background = document.createElement('canvas');
-  background.width = Math.round(WORLD_WIDTH * scale);
-  background.height = canvas.height;
+  const backgroundScale = Math.min(scale, WIDEST_BACKGROUND / WORLD_WIDTH);
+  background.width = Math.round(WORLD_WIDTH * backgroundScale);
+  background.height = Math.round(WORLD_HEIGHT * backgroundScale);
   const backgroundContext = background.getContext('2d');
-  backgroundContext.scale(scale, scale);
+  backgroundContext.scale(backgroundScale, backgroundScale);
   drawKitchen(backgroundContext);
 }
 
@@ -138,10 +145,13 @@ function moveCamera(player) {
 }
 
 function drawBackground() {
-  const offsetX = -Math.round(cameraX * scale);
+  const shake = effects.shake();
+  const offsetX = Math.round((shake.x - cameraX) * scale);
+  const offsetY = Math.round(shake.y * scale);
   context.setTransform(1, 0, 0, 1, 0, 0);   // the background is already in screen pixels
-  context.drawImage(background, offsetX, 0);
-  context.setTransform(scale, 0, 0, scale, offsetX, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);   // a shake leaves a thin strip empty
+  context.drawImage(background, offsetX, offsetY, WORLD_WIDTH * scale, WORLD_HEIGHT * scale);
+  context.setTransform(scale, 0, 0, scale, offsetX, offsetY);
 }
 
 // labelOf(player) returns { name, nameColour }
@@ -149,6 +159,7 @@ function drawThings(players, shots, labelOf) {
   effects.drawShots(context, shots);
   for (const player of players) drawKettle(context, player, labelOf(player));
   effects.drawParticles(context);
+  effects.drawTexts(context);
 }
 
 // ---- the picture behind the start screen
@@ -169,12 +180,12 @@ function drawStartScreen(now, elapsed) {
   const viewWidth = canvas.width / demoScale;
   const viewHeight = canvas.height / demoScale;
   const area = { x: x * viewWidth, y: y * viewHeight, width: width * viewWidth, height: height * viewHeight };
-  const { players, shots } = demoWorld(seconds, area);
+  const world = demoWorld(seconds, area);
 
-  effects.update(players, shots, elapsed);
+  effects.update(world.players, world, elapsed, null);
   drawBackground();
   context.setTransform(demoScale, 0, 0, demoScale, 0, 0);
-  drawThings(players, shots, () => ({ name: '' }));
+  drawThings(world.players, world.shots, () => ({ name: '' }));
 }
 
 function statusMessage(playerCount) {
@@ -198,9 +209,8 @@ const LONGEST_GAP = 0.1;   // seconds. After a long pause, do not try to catch u
 
 const prediction = new Prediction();   // your kettle, online or alone
 const snapshots = new Snapshots();      // everyone else
-const effects = new Effects();
 const prefersStillPicture = matchMedia('(prefers-reduced-motion: reduce)');
-const NO_WORLD = { players: [], shots: [], winnerId: 0, secondsToNextRound: 0 };   // while you are alone
+const effects = new Effects({ canShake: () => !prefersStillPicture.matches });
 let lastFrameTime = 0;
 let wasMenuOpen = false;
 let myName = '';
@@ -219,10 +229,12 @@ function runStep() {
 function startOnline() {
   prediction.start();
   snapshots.clear();
+  forgetDeaths();
 }
 
 function receiveWorld(world) {
   snapshots.add(world);
+  recordWorld(world, net.myId, testDelay);
   const me = world.players.find(player => player.id === net.myId);
   if (!me) return;
   prediction.correct(me);
@@ -253,16 +265,21 @@ function playFrame(elapsed) {
   const others = world.players.filter(player => player.id !== me.id);
   const players = [...others, me];   // you are last, so that you are drawn in front
   moveCamera(me);
-  effects.update(players, world.shots, elapsed);
+  effects.update(players, world, elapsed, me.id);
+  const seconds = performance.now() / 1000;
   drawBackground();
+  drawStove(context, world.stove, seconds);
+  drawItems(context, world.items, seconds);
   drawThings(players, world.shots, player => ({
     name: player.name,
     nameColour: player === me ? MY_NAME_COLOUR : NAME_COLOUR,
   }));
+  drawArrows(context, others, { x: cameraX, width: canvas.width / scale });
   drawHeader(players, me);
   showScores(players, me.id);
-  showBanner(me);
+  showBanner(players, me);
   showResults(players, world, me.id);
+  showDeathReplay(background, seconds, { isKnockedOut: me.knockedOut, isRoundOver: world.winnerId !== 0 });
   playSounds(players, world.winnerId, me);
 }
 
@@ -281,6 +298,7 @@ startMenu({
     disconnect();
     snapshots.clear();
     showResults([], NO_WORLD, 0);   // forget the last round
+    forgetDeaths();
   },
 });
 requestAnimationFrame(now => {

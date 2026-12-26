@@ -1,28 +1,35 @@
 package boilover;
 
-/** One puff of hot steam that flies in a straight line. */
+/** One flying shot. The weapon decides how it moves. */
 final class Shot {
-    static final double RADIUS = 10;
-    static final double SPEED = 800;
-    private static final int LIFE_TICKS = 36;   // it flies 480 units, about a fifth of the kitchen
+    private static final double SPEED_AFTER_BOUNCE = 0.85;
 
     final long id;
-    final Player owner;
-    final int direction;
+    Player owner;     // changes when a pan sends the shot back
+    final Weapon weapon;
+    int direction;
     double x;
-    final double y;
-    private int ticksLeft = LIFE_TICKS;
+    double y;
+    private double vy;
+    private int ticksLeft;
 
-    Shot(long id, Player owner) {
+    Shot(long id, Player owner, Weapon weapon, double vy) {
         this.id = id;
         this.owner = owner;
+        this.weapon = weapon;
         this.direction = owner.facing;
         this.x = owner.centreX() + direction * Player.WIDTH / 2;
         this.y = owner.centreY();
+        this.vy = vy;
+        this.ticksLeft = weapon.lifeTicks;
     }
 
     void move() {
-        x += direction * SPEED * Movement.DT;
+        double bottomBefore = y + weapon.radius;
+        x += direction * weapon.speed * Movement.DT;
+        vy += weapon.gravity * Movement.DT;
+        y += vy * Movement.DT;
+        if (weapon.bounces && vy > 0) bounce(bottomBefore);
         ticksLeft--;
     }
 
@@ -32,8 +39,29 @@ final class Shot {
     }
 
     boolean touches(Player player) {
-        return x + RADIUS > player.x && x - RADIUS < player.x + Player.WIDTH
-            && y + RADIUS > player.y && y - RADIUS < player.y + Player.HEIGHT;
+        double radius = weapon.radius;
+        return x + radius > player.x && x - radius < player.x + Player.WIDTH
+            && y + radius > player.y && y - radius < player.y + Player.HEIGHT;
+    }
+
+    /** A pan sends it back. From now on it belongs to the player with the pan. */
+    void sendBack(Player blocker) {
+        owner = blocker;
+        direction = -direction;
+        x = blocker.centreX() + direction * (Player.WIDTH / 2 + weapon.radius);
+        ticksLeft = weapon.lifeTicks;
+    }
+
+    /** Turns it round if it has just fallen through the top of something. */
+    private void bounce(double bottomBefore) {
+        for (Kitchen.Platform p : Kitchen.PLATFORMS) {
+            boolean isAbove = x > p.x() && x < p.x() + p.w();
+            boolean passedTop = bottomBefore <= p.y() && y + weapon.radius > p.y();
+            if (!isAbove || !passedTop) continue;
+            y = p.y() - weapon.radius;
+            vy = -vy * SPEED_AFTER_BOUNCE;
+            return;
+        }
     }
 
     private boolean hitsSolidThing() {

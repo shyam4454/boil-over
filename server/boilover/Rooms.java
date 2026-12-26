@@ -27,9 +27,9 @@ class Rooms {
     }
 
     /** Returns nothing if the server has no space for another room. */
-    synchronized Optional<Room> create(boolean withBots) {
+    synchronized Optional<Room> create(BotLevel botLevel) {
         if (rooms.size() >= limits.maxRooms()) return Optional.empty();
-        Room room = new Room(unusedCode(), limits.maxPlayers(), withBots, System.nanoTime());
+        Room room = new Room(unusedCode(), limits.maxPlayers(), botLevel, System.nanoTime());
         rooms.put(room.code, room);
         log.info("Room {} created. Rooms now: {}", room.code, rooms.size());
         return Optional.of(room);

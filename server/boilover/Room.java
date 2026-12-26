@@ -40,11 +40,11 @@ class Room {
     private final Bots bots;
     private long ticks;
 
-    Room(String code, int maxPlayers, boolean withBots, long now) {
+    Room(String code, int maxPlayers, BotLevel botLevel, long now) {
         this.code = code;
         this.maxPlayers = maxPlayers;
         this.emptySince = now;
-        this.bots = new Bots(withBots);
+        this.bots = new Bots(botLevel);
     }
 
     /**
@@ -110,14 +110,16 @@ class Room {
 
         List<Player> everyone = new ArrayList<>(players.values());
         for (Player player : everyone) player.buttons = player.inputs.next();
-        everyone.addAll(bots.play(everyone));
+        everyone.addAll(bots.play(everyone, fight.stoveState()));
 
         for (Player player : everyone) {
             if (!player.isKnockedOut()) Movement.step(player, player.buttons);
         }
         fight.step(everyone);
 
-        if (ticks % TICKS_PER_WORLD_MESSAGE == 0) sendWorld(everyone);
+        if (ticks % TICKS_PER_WORLD_MESSAGE != 0) return;
+        players.forEach((connection, player) -> player.pingMillis = connection.pingMillis());
+        sendWorld(everyone);
     }
 
     /** Sends the same message to every browser. */

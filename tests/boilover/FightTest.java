@@ -36,7 +36,7 @@ class FightTest {
     @Test
     void aShotHeatsAndPushesTheTarget() {
         shootAndWait();
-        assertEquals(1, target.heat);
+        assertEquals(Fight.HEAT_PER_HIT, target.heat);
         assertTrue(target.vx > 0);
         assertEquals(0, shooter.heat);
         assertTrue(fight.shots().isEmpty());
@@ -78,6 +78,96 @@ class FightTest {
     }
 
     @Test
+    void aTripleShotFiresThreeDrops() {
+        shooter.weapon = Weapon.TRIPLE;
+        shooter.weaponTicks = 10;
+        shooter.shotFired = true;
+        fight.step(players);
+        assertEquals(3, fight.shots().size());
+    }
+
+    @Test
+    void aHeavyShotCountsAsTwoHits() {
+        shooter.weapon = Weapon.HEAVY;
+        shooter.weaponTicks = 100;
+        shootAndWait();
+        assertEquals(2 * Fight.HEAT_PER_HIT, target.heat);
+    }
+
+    @Test
+    void aBouncyShotStaysAboveTheWorktop() {
+        Shot shot = new Shot(1, shooter, Weapon.BOUNCY, Weapon.BOUNCY.startSpeedsY[0]);
+        int ticks = 0;
+        while (!shot.isFinished() && shot.x < 1100) {
+            shot.move();
+            ticks++;
+            assertTrue(shot.y + Weapon.BOUNCY.radius <= Kitchen.GROUND, "tick " + ticks);
+        }
+        assertTrue(shot.x >= 1100, "it stopped at " + shot.x);
+    }
+
+    @Test
+    void onePressFiresThreePeas() {
+        shooter.weapon = Weapon.PEAS;
+        shooter.weaponTicks = 100;
+        shootAndWait();
+        assertEquals(3, target.heat);
+    }
+
+    @Test
+    void toastFliesOverTheMicrowave() {
+        shooter.x = 2760;
+        target.x = 3240;
+        shooter.weapon = Weapon.TOAST;
+        shooter.weaponTicks = 200;
+        shootAndWait();
+        for (int i = 0; i < 60; i++) fight.step(players);
+        assertTrue(target.heat > 0);
+    }
+
+    @Test
+    void aPanSendsAShotFromTheFrontBack() {
+        target.panBlocks = 1;
+        target.facing = -1;   // looks at the shooter
+        shootAndWait();
+        assertEquals(0, target.heat);
+        assertEquals(0, target.panBlocks);
+        assertEquals(Fight.HEAT_PER_HIT, shooter.heat);
+    }
+
+    @Test
+    void aPanDoesNotProtectTheBack() {
+        target.panBlocks = 1;
+        target.facing = 1;
+        shootAndWait();
+        assertEquals(Fight.HEAT_PER_HIT, target.heat);
+        assertEquals(1, target.panBlocks);
+    }
+
+    @Test
+    void aWeaponFromAnItemRunsOut() {
+        shooter.weapon = Weapon.JET;
+        shooter.weaponTicks = 2;
+        fight.step(players);
+        assertSame(Weapon.JET, shooter.weapon);
+        fight.step(players);
+        assertSame(Weapon.DROP, shooter.weapon);
+    }
+
+    @Test
+    void aHotStoveBoilsAKettleOverButNobodyScores() {
+        target.x = Kitchen.HOBS[0] + 50;
+        target.heat = Fight.HEAT_TO_BOIL_OVER - 1;
+        target.knockedOutBy = shooter.id;
+        for (int i = 0; i < Stove.OFF_TICKS + Stove.WARNING_TICKS - 1; i++) fight.step(players);
+        assertFalse(target.isKnockedOut());   // the warning does no harm
+        fight.step(players);
+        assertTrue(target.isKnockedOut());
+        assertEquals(0, target.knockedOutBy);
+        assertEquals(0, shooter.score);
+    }
+
+    @Test
     void newPlayersStartApart() {
         shooter.isNew = true;
         target.isNew = true;
@@ -88,7 +178,7 @@ class FightTest {
 
     private void winTheRound() {
         shooter.score = Fight.POINTS_TO_WIN - 1;
-        target.heat = Fight.HITS_TO_BOIL_OVER - 1;
+        target.heat = Fight.HEAT_TO_BOIL_OVER - 1;
         shootAndWait();
         assertSame(shooter, fight.winner());
     }

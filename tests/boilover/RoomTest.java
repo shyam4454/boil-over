@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class RoomTest {
     private static final Duration MINUTE = Duration.ofMinutes(1);
 
-    private final Room room = new Room("TEST", 2, false, 0);
+    private final Room room = new Room("TEST", 2, BotLevel.NONE, 0);
 
     @Test
     void hasALimitedNumberOfPlaces() {

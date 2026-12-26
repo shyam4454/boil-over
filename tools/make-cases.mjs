@@ -9,15 +9,19 @@ const random = () => {
   return (seed >>> 16) & 0x7fff;
 };
 
-const lines = ['round,step,buttons,x,y,vx,vy,water,onGround,facing,reload'];
-for (let round = 1; round <= 4; round++) {
+// Rounds start in different parts of the kitchen, so that together they touch most of it
+const START_PLACES = [400, 400, 400, 400, 2700, 3400];
+
+const lines = ['round,step,buttons,x,y,vx,vy,water,onGround,facing,reload,startX'];
+for (let round = 1; round <= START_PLACES.length; round++) {
   seed = round * 77;
-  const p = newPlayer();
+  const startX = START_PLACES[round - 1];
+  const p = { ...newPlayer(), x: startX };
   let buttons = 0;
   for (let i = 1; i <= 1000; i++) {
     if (i % 12 === 1) buttons = random() % 32;
     step(p, buttons);
-    lines.push([round, i, buttons, p.x, p.y, p.vx, p.vy, p.water, p.onGround, p.facing, p.reload].join(','));
+    lines.push([round, i, buttons, p.x, p.y, p.vx, p.vy, p.water, p.onGround, p.facing, p.reload, startX].join(','));
   }
 }
 mkdirSync(new URL('../shared/', import.meta.url), { recursive: true });

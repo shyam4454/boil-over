@@ -3,29 +3,35 @@ package boilover;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 /**
- * Shots, hits, scores and rounds for one room. Only the game loop uses it.
+ * Shots, items, the stove, scores and rounds for one room. Only the game loop uses it.
  *
  * Three hits make a kettle boil over, and the player who fired the last one gets a point.
+ * A hot stove counts as a hit too, but nobody gets a point for it.
  * The first to five points wins. A new round starts when every person asks for a replay,
  * or by itself after a pause, so that one person who has walked away cannot stop the others.
  */
 final class Fight {
-    static final int HITS_TO_BOIL_OVER = 3;
+    static final int HEAT_PER_HIT = 2;          // so that a pea can be half a hit
+    static final int HEAT_TO_BOIL_OVER = 3 * HEAT_PER_HIT;
     static final int POINTS_TO_WIN = 5;
-    static final int RESPAWN_TICKS = 2 * Room.TICKS_PER_SECOND;
+    static final int RESPAWN_TICKS = 3 * Room.TICKS_PER_SECOND;
     static final int SAFE_TICKS = 90;                            // 1.5 seconds without hits after a start
     static final int LONGEST_PAUSE_TICKS = 15 * Room.TICKS_PER_SECOND;    // between two rounds
 
     /** Held by a browser after its player has pressed Replay. Movement does not use it. */
     static final int REPLAY = 32;
 
-    private static final double PUSH_SIDEWAYS = 250;
     private static final double PUSH_UP = 150;
-    private static final double[] START_PLACES = {100, 700, 1000, 1500, 2000, 2350};
+    private static final double BURN_JUMP = 420;
+    private static final int TICKS_BETWEEN_BURNS = 45;
+    private static final double[] START_PLACES = {100, 700, 1000, 1500, 2000, 2350, 2700, 3150, 3750};
 
     private final List<Shot> shots = new ArrayList<>();
+    private final Items items = new Items(new Random());
+    private final Stove stove = new Stove();
     private long lastShotId;
     private Player winner;     // null while a round is being played
     private int pauseTicks;
@@ -42,13 +48,26 @@ final class Fight {
             else countDown(player, players);
         }
         for (Player player : players) {
-            if (player.shotFired && !player.isKnockedOut()) shots.add(new Shot(++lastShotId, player));
+            if (player.isKnockedOut()) continue;
+            if (player.shotFired) startShooting(player);
+            else continueBurst(player);
         }
         moveShots(players);
+        items.step(players);
+        stove.step();
+        burnPlayers(players);
     }
 
     List<Shot> shots() {
         return Collections.unmodifiableList(shots);
+    }
+
+    List<Item> items() {
+        return items.all();
+    }
+
+    Stove.State stoveState() {
+        return stove.state();
     }
 
     /** Returns null while a round is being played. */
@@ -67,9 +86,43 @@ final class Fight {
 
     private void countDown(Player player, List<Player> players) {
         if (player.safeTicks > 0) player.safeTicks--;
+        if (player.weaponTicks > 0) player.weaponTicks--;
+        if (player.weaponTicks == 0) player.weapon = Weapon.DROP;
+        if (player.burnTicks > 0) player.burnTicks--;
         if (!player.isKnockedOut()) return;
         player.respawnTicks--;
         if (!player.isKnockedOut()) putAtStart(player, players);
+    }
+
+    private void startShooting(Player player) {
+        fire(player);
+        player.burstLeft = player.weapon.burst - 1;
+        player.burstTicks = Weapon.TICKS_IN_BURST;
+    }
+
+    private void continueBurst(Player player) {
+        if (player.burstLeft == 0) return;
+        player.burstTicks--;
+        if (player.burstTicks > 0) return;
+        fire(player);
+        player.burstLeft--;
+        player.burstTicks = Weapon.TICKS_IN_BURST;
+    }
+
+    private void fire(Player player) {
+        for (double speedY : player.weapon.startSpeedsY) {
+            shots.add(new Shot(++lastShotId, player, player.weapon, speedY));
+        }
+    }
+
+    private void burnPlayers(List<Player> players) {
+        for (Player player : players) {
+            boolean canBurn = !player.isKnockedOut() && !player.isSafe() && player.burnTicks == 0;
+            if (!canBurn || !stove.burns(player)) continue;
+            player.burnTicks = TICKS_BETWEEN_BURNS;
+            player.vy = -BURN_JUMP;
+            heatUp(player, HEAT_PER_HIT, 0);
+        }
     }
 
     private void moveShots(List<Player> players) {
@@ -77,6 +130,11 @@ final class Fight {
         for (Shot shot : shots) {
             shot.move();
             Player target = findTarget(shot, players);
+            if (target != null && isBlocked(shot, target)) {
+                target.panBlocks--;
+                shot.sendBack(target);
+                continue;
+            }
             if (target != null) hit(shot, target);
             if (target != null || shot.isFinished()) finished.add(shot);
         }
@@ -92,14 +150,17 @@ final class Fight {
         return null;
     }
 
-    private void hit(Shot shot, Player target) {
-        target.heat++;
-        target.vx += shot.direction * PUSH_SIDEWAYS;
-        target.vy -= PUSH_UP;
-        if (target.heat < HITS_TO_BOIL_OVER) return;
+    /** A pan protects only the side that the kettle looks at. */
+    private static boolean isBlocked(Shot shot, Player target) {
+        return target.panBlocks > 0 && shot.direction == -target.facing;
+    }
 
-        target.respawnTicks = RESPAWN_TICKS;
-        target.shotFired = false;
+    private void hit(Shot shot, Player target) {
+        target.vx += shot.direction * shot.weapon.push;
+        target.vy -= PUSH_UP;
+        heatUp(target, shot.weapon.heat, shot.owner.id);
+        if (!target.isKnockedOut()) return;
+
         shot.owner.score++;
         if (shot.owner.score >= POINTS_TO_WIN && winner == null) {
             winner = shot.owner;
@@ -107,10 +168,21 @@ final class Fight {
         }
     }
 
+    /** byId is the player who did it, or 0 for the stove. */
+    private static void heatUp(Player target, int heat, int byId) {
+        target.heat = Math.min(HEAT_TO_BOIL_OVER, target.heat + heat);
+        if (target.heat < HEAT_TO_BOIL_OVER) return;
+        target.respawnTicks = RESPAWN_TICKS;
+        target.shotFired = false;
+        target.knockedOutBy = byId;
+    }
+
     private void startNewRound(List<Player> players) {
         winner = null;
         pauseTicks = 0;
         shots.clear();
+        items.clear();
+        stove.restart();
         for (Player player : players) {
             player.score = 0;
             putAtStart(player, players);
@@ -129,6 +201,11 @@ final class Fight {
         player.reload = 0;
         player.shotFired = false;
         player.respawnTicks = 0;
+        player.weapon = Weapon.DROP;
+        player.weaponTicks = 0;
+        player.burstLeft = 0;
+        player.panBlocks = 0;
+        player.burnTicks = 0;
         player.safeTicks = SAFE_TICKS;
     }
 

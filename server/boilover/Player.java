@@ -27,10 +27,20 @@ final class Player {
 
     // Changed by Fight
     boolean isNew = true;   // has not been given a place in the kitchen yet
-    int heat;             // hits taken. A kettle that is too hot boils over.
+    int heat;             // a normal hit adds 2. A kettle that is too hot boils over.
     int score;
     int respawnTicks;     // more than 0 while knocked out
     int safeTicks = Fight.SAFE_TICKS;
+    Weapon weapon = Weapon.DROP;
+    int weaponTicks;      // time left with a weapon from an item
+    int burstLeft;        // shots of the last press that are still to come
+    int burstTicks;       // until the next one
+    int panBlocks;        // shots from the front that the pan can still send back
+    int burnTicks;        // ticks until the stove can burn it again
+    int knockedOutBy;     // the id of the player who boiled it over, or 0 for the stove
+
+    /** A message to the browser and back, in milliseconds. Only the picture after a knock out uses it. */
+    int pingMillis;
 
     /** The buttons used in the last step. */
     int buttons;

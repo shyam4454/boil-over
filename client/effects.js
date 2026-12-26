@@ -4,6 +4,8 @@
 // what has just happened, and then make small particles. They never change the game.
 import { WIDTH, HEIGHT } from './movement.js';
 import { colourOf, OUTLINE } from './kettle.js';
+import { ITEM_LOOKS, drawToast } from './items.js';
+import { playPickUp, playBlock } from './sound.js';
 
 const FULL_CIRCLE = Math.PI * 2;
 const MOST_PARTICLES = 200;   // keeps old phones fast
@@ -11,15 +13,39 @@ const STEAM = '#FFFFFF';
 const STEAM_RISE = -90;       // steam speeds up towards the ceiling
 const DROP_FALL = 900;
 
+const SHAKE_SECONDS = 0.25;
+const SHAKE_DISTANCE = 9;
+const VIBRATION = 60;         // milliseconds. Only some phones can do this.
+const TEXT_SECONDS = 1.2;
+const PICK_UP_DISTANCE = 120;
+const LARGEST_MOVE = 100;     // in one frame. More than this is a jump to a new starting place.
+
 const TRAIL_PUFFS = 6;
 const DROP = new Path2D('M-20 0C-10 -3 -6 -12 4 -12A12 12 0 0 1 4 12C-6 12 -10 3 -20 0Z');   // round at the front
 const DROP_SHINE = new Path2D('M-1 -6A8 8 0 0 1 10 -1A10 10 0 0 0 -1 -6Z');
 
+// How each weapon stretches the picture of a drop: [length, height]. The sizes fit those in Weapon.java.
+const SHOT_SCALES = {
+  DROP: [1, 1],
+  TRIPLE: [0.9, 0.9],
+  HEAVY: [2.1, 2.1],
+  BOUNCY: [1.1, 1.1],
+  JET: [2.4, 0.6],
+  PEAS: [0.6, 0.6],
+};
+
 // A drop of boiling water in the colour of the kettle that fired it, with steam curling behind it.
-function drawShot(context, shot) {
+export function drawShot(context, shot) {
   context.save();
   context.translate(shot.x, shot.y);
-  context.scale(shot.direction, 1);   // -1 turns the picture round
+  if (shot.weapon === 'TOAST') {
+    context.rotate(shot.x * 0.03);   // it turns while it flies
+    drawToast(context, 1.1);
+    context.restore();
+    return;
+  }
+  const [length, height] = SHOT_SCALES[shot.weapon];
+  context.scale(shot.direction * length, height);   // less than 0 turns the picture round
 
   for (let i = TRAIL_PUFFS; i > 0; i--) {
     // The place of the shot moves the curl, so it needs no clock
@@ -46,27 +72,55 @@ function randomBetween(low, high) {
 }
 
 export class Effects {
-  constructor() {
+  constructor({ canShake }) {
+    this.canShake = canShake;
     this.clear();
   }
 
   clear() {
     this.particles = [];
+    this.texts = [];
+    this.shakeLeft = 0;     // seconds
     this.lastShots = [];
+    this.lastItems = [];
     this.lastPlayers = new Map();   // the key is the player id
   }
 
-  // Call this once for each frame.
-  update(players, shots, seconds) {
+  // Call this once for each frame. myId is null on the start screen.
+  update(players, { shots, items }, seconds, myId) {
     this.findShotsThatEnded(shots);
-    for (const player of players) this.findHits(player);
+    for (const player of players) this.findHits(player, myId);
+    this.findTakenItems(items, players);
     this.lastShots = shots;
+    this.lastItems = items;
     this.lastPlayers = new Map(players.map(player => [player.id, player]));
     this.moveParticles(seconds);
+    this.moveTexts(seconds);
+    this.shakeLeft = Math.max(0, this.shakeLeft - seconds);
   }
 
   drawShots(context, shots) {
     for (const shot of shots) drawShot(context, shot);
+  }
+
+  // How far to move the picture in this frame, in world units.
+  shake() {
+    const strength = this.shakeLeft / SHAKE_SECONDS * SHAKE_DISTANCE;
+    return { x: randomBetween(-strength, strength), y: randomBetween(-strength, strength) };
+  }
+
+  drawTexts(context) {
+    context.textAlign = 'center';
+    context.font = '900 22px system-ui, sans-serif';
+    context.lineWidth = 5;
+    context.strokeStyle = OUTLINE;
+    for (const { text, colour, x, y, age } of this.texts) {
+      context.globalAlpha = 1 - age / TEXT_SECONDS;
+      context.strokeText(text, x, y);
+      context.fillStyle = colour;
+      context.fillText(text, x, y);
+    }
+    context.globalAlpha = 1;
   }
 
   drawParticles(context) {
@@ -90,16 +144,67 @@ export class Effects {
     }
   }
 
-  findHits(player) {
+  // An item is also gone when a new round starts, so check that a kettle was there.
+  findTakenItems(items, players) {
+    const ids = new Set(items.map(item => item.id));
+    for (const item of this.lastItems) {
+      const isNear = player => Math.hypot(player.x + WIDTH / 2 - item.x, player.y + HEIGHT / 2 - item.y) < PICK_UP_DISTANCE;
+      if (ids.has(item.id) || !players.some(isNear)) continue;
+      const { text, colour } = ITEM_LOOKS[item.kind];
+      this.addText(text, colour, item.x, item.y - 30);
+      playPickUp();
+    }
+  }
+
+  findHits(player, myId) {
     const before = this.lastPlayers.get(player.id);
     if (!before) return;
     const x = player.x + WIDTH / 2;
     const y = player.y + HEIGHT / 2;
-    if (player.knockedOut && !before.knockedOut) this.addBoilOver(x, y, colourOf(player.id));
-    else if (player.heat > before.heat) this.addSteam(x, y, 6, 90);
+    const hasMovedNormally = Math.abs(player.x - before.x) < LARGEST_MOVE;
+    if (player.pan < before.pan && !player.knockedOut && hasMovedNormally) this.addBlock(x + player.facing * 40, y);
+
+    const boiledOver = player.knockedOut && !before.knockedOut;
+    if (!boiledOver && player.heat <= before.heat) return;
+
+    this.addFlash(x, y);
+    if (boiledOver) this.addBoilOver(x, y, colourOf(player.id));
+    else this.addSteam(x, y, 6, 90);
+    if (boiledOver && player.knockedOutBy === myId) this.addText('+1', colourOf(myId), x, y - 60);
+    if (player.id === myId) this.feelHit();
   }
 
-  // ---- making particles
+  addBlock(x, y) {
+    this.addText('Blocked!', '#FFFFFF', x, y - 50);
+    this.addDrops(x, y, 8, 300, '#FFC93C');   // sparks
+    playBlock();
+  }
+
+  feelHit() {
+    if (this.canShake()) this.shakeLeft = SHAKE_SECONDS;
+    navigator.vibrate?.(VIBRATION);
+  }
+
+  // ---- making particles and texts
+
+  addText(text, colour, x, y) {
+    this.texts.push({ text, colour, x, y, age: 0 });
+  }
+
+  moveTexts(seconds) {
+    for (const text of this.texts) {
+      text.age += seconds;
+      text.y -= 50 * seconds;
+    }
+    this.texts = this.texts.filter(text => text.age < TEXT_SECONDS);
+  }
+
+  // A short white flash over a kettle that has been hit
+  addFlash(x, y) {
+    this.particles.push({
+      x, y, vx: 0, vy: 0, pull: 0, age: 0, colour: STEAM, strength: 0.9, radius: 34, growth: 60, life: 0.15,
+    });
+  }
 
   addSplash(shot) {
     this.addDrops(shot.x, shot.y, 7, 220, colourOf(shot.ownerId));

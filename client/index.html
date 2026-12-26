@@ -26,6 +26,22 @@
     <h2 id="results-title" role="status"></h2>
     <button id="replay" type="button" class="main-button">Replay</button>
     <p id="results-info"></p>
+    <button id="why" type="button" hidden>Why did I die?</button>
+  </section>
+  <section id="death" aria-label="Why did I die?" hidden>
+    <h2 id="death-title"></h2>
+    <div class="screens">
+      <figure>
+        <figcaption id="my-screen-title"></figcaption>
+        <canvas id="my-screen"></canvas>
+      </figure>
+      <figure>
+        <figcaption id="their-screen-title"></figcaption>
+        <canvas id="their-screen"></canvas>
+      </figure>
+    </div>
+    <p id="death-info"></p>
+    <button id="death-close" type="button" hidden>Close</button>
   </section>
   <section id="menu" aria-label="Start" hidden>
     <div class="menu-words">
@@ -37,7 +53,8 @@
           <input id="name" type="text" maxlength="12" autocomplete="nickname" spellcheck="false">
         </label>
         <button id="create" type="submit" class="main-button">Play with friends</button>
-        <button id="bots" type="button">Play with bots</button>
+        <button id="easy" type="button">Easy bots</button>
+        <button id="normal" type="button">Normal bots</button>
         <button id="practise" type="button">Practise alone</button>
       </form>
       <dl class="how-to">
@@ -56,7 +73,7 @@
           <dd>Go to a tap</dd>
         </div>
       </dl>
-      <p class="rules">Flying and shooting use the same water. Three hits boil a kettle over. Five points win.</p>
+      <p class="rules">Flying and shooting use the same water. Three hits boil a kettle over. Five points win. Take the items, and keep off a red stove.</p>
       <p class="turn-phone">Turn your phone sideways to see more of the kitchen.</p>
     </div>
   </section>

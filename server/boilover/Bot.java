@@ -9,8 +9,6 @@ import java.util.random.RandomGenerator;
  * It thinks only a few times a second and sometimes does not shoot. That makes it possible to beat.
  */
 final class Bot {
-    private static final int THINK_TICKS = 12;            // one fifth of a second, like a person's reaction
-    private static final double SHOOT_CHANCE = 0.6;       // each time it could shoot
     private static final double SHOOT_DISTANCE = 420;
     private static final double GOOD_DISTANCE = 180;      // it does not come closer than this
     private static final double SAME_HEIGHT = 40;
@@ -19,20 +17,22 @@ final class Bot {
     private static final double SINK_OFFSET = 60;         // the middle of the sink is right of the tap
 
     final Player player;
+    private final BotLevel level;
     private final RandomGenerator random;
     private int ticksUntilThinking;
     private int buttons;
     private boolean isRefilling;
 
-    Bot(Player player, RandomGenerator random) {
+    Bot(Player player, BotLevel level, RandomGenerator random) {
         this.player = player;
+        this.level = level;
         this.random = random;
-        this.ticksUntilThinking = random.nextInt(THINK_TICKS);   // so that bots do not all think together
+        this.ticksUntilThinking = random.nextInt(level.thinkTicks);   // so that bots do not all think together
     }
 
-    int chooseButtons(List<Player> others) {
+    int chooseButtons(List<Player> others, Stove.State stove) {
         if (ticksUntilThinking-- > 0) return buttons;
-        ticksUntilThinking = THINK_TICKS;
+        ticksUntilThinking = level.thinkTicks;
 
         if (player.water < LOW_WATER) isRefilling = true;
         if (player.water > ENOUGH_WATER) isRefilling = false;
@@ -41,6 +41,7 @@ final class Bot {
         if (isRefilling) buttons = goToTap();
         else if (target == null) buttons = 0;
         else buttons = chase(target) | maybeShoot(target);
+        if (stove != Stove.State.OFF && Stove.isAboveHob(player)) buttons |= Movement.FLY;
         return buttons;
     }
 
@@ -100,6 +101,6 @@ final class Bot {
         if (!isInRange) return 0;
         // A tap in the right direction turns us round before the next shot
         if (!isFacing) return distance < 0 ? Movement.LEFT : Movement.RIGHT;
-        return random.nextDouble() < SHOOT_CHANCE ? Movement.SHOOT : 0;
+        return random.nextDouble() < level.shootChance ? Movement.SHOOT : 0;
     }
 }

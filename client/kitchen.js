@@ -1,30 +1,32 @@
 // Draws the kitchen background once, in the world's own measurements.
 // Later drawings cover earlier ones, so the order inside drawKitchen matters.
 import { PLATFORMS, TAPS, WORLD_WIDTH, GROUND } from './movement.js';
+import { drawWallDecorations, drawDecorations, drawLamps } from './decorations.js';
+import {
+  drawBox, drawLine, fillCircle, fillShape,
+  CREAM, DARK_METAL, DARK_OUTLINE, LIGHT_METAL, OUTLINE, PALE_BLUE, WINDOW_FRAME, WOOD, WOOD_HIGHLIGHT, YELLOW,
+} from './draw.js';
 
 export const WORLD_HEIGHT = 720;
 
-const FULL_CIRCLE = Math.PI * 2;
+export const HOBS = [560, 1840, 3270];   // the left side of each one. The same as in Kitchen.java
+export const HOB_WIDTH = 210;
 
-const OUTLINE = '#0F2E30';
-const DARK_OUTLINE = '#0A2022';
-const DARK_METAL = '#101F22';
-const LIGHT_METAL = '#DDE7E6';
-const WALL = '#1C4A4B';
-const WALL_TILE = '#215455';
-const WOOD = '#C9853F';
-const WOOD_HIGHLIGHT = '#E5A65C';
-const WINDOW_FRAME = '#EADFC2';
-const PALE_BLUE = '#CFE5E0';
-const CREAM = '#F0E3BC';
-const RED = '#E2553A';
-const GREEN = '#7FB069';
-const YELLOW = '#FFC93C';
+const CUPBOARD = '#173F41';
+const CUPBOARD_DOOR = '#1F5052';
+
+// Each area of the kitchen has its own wall, so that you always know where you are.
+const AREAS = [
+  { start: 0, end: 1248, wall: '#1C4A4B', tiles: ['#215455', '#23595A', '#1F5051'] },             // green: cooking
+  { start: 1248, end: 2560, wall: '#23405C', tiles: ['#294A69', '#2C4F70', '#264563'] },          // blue: baking
+  { start: 2560, end: WORLD_WIDTH, wall: '#5A3440', tiles: ['#683E4B', '#6D4250', '#633A47'] },   // red: breakfast
+];
 
 // moonX is measured from the left side of the window.
 const WINDOWS = [
   { x: 488, moonX: 228 },
   { x: 1768, moonX: 70 },
+  { x: 2620, moonX: 180 },
 ];
 
 // These points are measured from the top left corner of a window.
@@ -35,73 +37,45 @@ const SKYLINE = [
   [240, 150], [240, 174], [288, 174], [288, 200],
 ];
 
-// y is the top of the shelf that the jar stands on.
-const JARS = [
-  { x: 84, y: 306, colour: RED },
-  { x: 136, y: 306, colour: CREAM },
-  { x: 318, y: 306, colour: GREEN },
-  { x: 1404, y: 306, colour: YELLOW },
-  { x: 1620, y: 306, colour: RED },
-  { x: 2176, y: 262, colour: GREEN },
-  { x: 2228, y: 262, colour: CREAM },
-];
-
-// ---- small drawing helpers
-
-// Draws a box with round corners. Leave out fill or outline to skip that part.
-function drawBox(context, { x, y, width, height, radius = 0, fill, outline, lineWidth = 4 }) {
-  context.beginPath();
-  context.roundRect(x, y, width, height, radius);
-  if (fill) {
-    context.fillStyle = fill;
-    context.fill();
-  }
-  if (outline) {
-    context.lineWidth = lineWidth;
-    context.strokeStyle = outline;
-    context.stroke();
-  }
-}
-
-function fillCircle(context, x, y, radius, colour) {
-  context.beginPath();
-  context.arc(x, y, radius, 0, FULL_CIRCLE);
-  context.fillStyle = colour;
-  context.fill();
-}
-
-// Points are [x, y] pairs, measured from (originX, originY).
-function tracePoints(context, points, originX, originY) {
-  context.beginPath();
-  for (const [x, y] of points) {
-    context.lineTo(originX + x, originY + y);
-  }
-}
-
-function drawLine(context, points, colour, lineWidth) {
-  tracePoints(context, points, 0, 0);
-  context.strokeStyle = colour;
-  context.lineWidth = lineWidth;
-  context.stroke();
-}
-
-function fillShape(context, points, originX, originY, colour) {
-  tracePoints(context, points, originX, originY);
-  context.fillStyle = colour;
-  context.fill();
-}
-
 // ---- parts of the kitchen
 
-function drawWall(context) {
+function drawWall(context, { start, end, wall, tiles }) {
   const spacing = 64;
-  context.fillStyle = WALL;
-  context.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-  for (let x = 0; x < WORLD_WIDTH; x += spacing) {
-    for (let y = 0; y < GROUND; y += spacing) {
-      drawBox(context, { x: x + 3, y: y + 3, width: 58, height: 58, radius: 4, fill: WALL_TILE });
+  context.save();
+  context.beginPath();
+  context.rect(start, 0, end - start, GROUND);
+  context.clip();   // the last tile of an area must not reach into the next one
+
+  context.fillStyle = wall;
+  context.fillRect(start, 0, end - start, GROUND);
+  for (let column = 0; start + column * spacing < end; column++) {
+    for (let row = 0; row * spacing < GROUND; row++) {
+      const colour = tiles[(column * 5 + row * 7 + column * row) % tiles.length];   // looks mixed, but never changes
+      const x = start + column * spacing + 3;
+      const y = row * spacing + 3;
+      drawBox(context, { x, y, width: 58, height: 58, radius: 5, fill: colour });
+      context.fillStyle = '#FFFFFF0B';
+      context.fillRect(x + 5, y + 3, 48, 3);   // light on the top edge
     }
   }
+  context.restore();
+}
+
+// Darker near the ceiling and the worktop. That makes the middle, where you fight, look brighter.
+function drawWallShadow(context) {
+  const shadow = context.createLinearGradient(0, 0, 0, GROUND);
+  shadow.addColorStop(0, '#061A1C88');
+  shadow.addColorStop(0.25, '#061A1C00');
+  shadow.addColorStop(0.75, '#061A1C00');
+  shadow.addColorStop(1, '#061A1C66');
+  context.fillStyle = shadow;
+  context.fillRect(0, 0, WORLD_WIDTH, GROUND);
+}
+
+function drawPillar(context, x) {
+  drawBox(context, { x: x - 14, y: -10, width: 28, height: GROUND + 10, fill: WOOD, outline: OUTLINE, lineWidth: 5 });
+  context.fillStyle = WOOD_HIGHLIGHT;
+  context.fillRect(x - 9, 0, 5, GROUND);
 }
 
 function drawWindow(context, { x, moonX }) {
@@ -174,25 +148,6 @@ function drawShelvesAndRails(context) {
   }
 }
 
-function drawJar(context, { x, y, colour }) {
-  drawBox(context, {
-    x, y: y - 60, width: 44, height: 58, radius: 9, fill: '#CFE5E070', outline: OUTLINE, lineWidth: 3,
-  });
-  drawBox(context, { x: x + 4, y: y - 40, width: 36, height: 34, radius: 6, fill: colour });
-  drawBox(context, {
-    x: x + 4, y: y - 72, width: 36, height: 14, radius: 4, fill: WOOD, outline: OUTLINE, lineWidth: 3,
-  });
-}
-
-function drawMug(context) {
-  drawBox(context, { x: 1112, y: 214, width: 42, height: 46, radius: 7, fill: RED, outline: OUTLINE });
-  context.beginPath();
-  context.arc(1160, 237, 12, -1.5, 1.5);
-  context.lineWidth = 6;
-  context.strokeStyle = OUTLINE;
-  context.stroke();
-}
-
 function drawFridge(context) {
   drawBox(context, {
     x: 1200, y: 430, width: 96, height: 196, radius: 14, fill: PALE_BLUE, outline: OUTLINE, lineWidth: 5,
@@ -204,11 +159,26 @@ function drawFridge(context) {
 }
 
 function drawCupboards(context) {
-  context.fillStyle = OUTLINE;
-  context.fillRect(0, GROUND + 8, WORLD_WIDTH, 100);
-  for (let x = 340; x < WORLD_WIDTH; x += 360) {
-    drawLine(context, [[x, GROUND + 26], [x, WORLD_HEIGHT]], WALL, 6);
-    drawBox(context, { x: x - 60, y: GROUND + 48, width: 34, height: 8, radius: 4, fill: WOOD });
+  const doorWidth = 160;
+  const top = GROUND + 24;
+  context.fillStyle = CUPBOARD;
+  context.fillRect(0, top, WORLD_WIDTH, WORLD_HEIGHT - top);
+  for (let x = 0; x < WORLD_WIDTH; x += doorWidth) {
+    drawBox(context, {
+      x: x + 6, y: top + 10, width: doorWidth - 12, height: 100, radius: 6, fill: CUPBOARD_DOOR, outline: OUTLINE,
+    });
+    drawBox(context, { x: x + doorWidth / 2 - 18, y: top + 22, width: 36, height: 8, radius: 4, fill: WOOD_HIGHLIGHT });
+  }
+}
+
+function drawMicrowave(context) {
+  const { x, y, w, h } = PLATFORMS.find(platform => platform.solid && platform.x === 2960);
+  drawBox(context, { x, y, width: w, height: h + 2, radius: 12, fill: LIGHT_METAL, outline: OUTLINE, lineWidth: 5 });
+  drawBox(context, { x: x + 14, y: y + 16, width: 104, height: 84, radius: 8, fill: '#142B33', outline: OUTLINE });
+  fillShape(context, [[0, 0], [40, 0], [0, 50]], x + 20, y + 22, '#FFFFFF18');
+  fillCircle(context, x + 144, y + 34, 9, YELLOW);
+  for (const buttonY of [60, 78]) {
+    drawBox(context, { x: x + 132, y: y + buttonY, width: 24, height: 9, radius: 4, fill: OUTLINE });
   }
 }
 
@@ -222,17 +192,9 @@ function drawWorktop(context) {
 }
 
 function drawHobs(context) {
-  for (const x of [560, 1840]) {
-    drawBox(context, { x, y: GROUND - 10, width: 210, height: 12, radius: 5, fill: DARK_METAL });
+  for (const x of HOBS) {
+    drawBox(context, { x, y: GROUND - 10, width: HOB_WIDTH, height: 12, radius: 5, fill: DARK_METAL });
   }
-}
-
-function drawToaster(context) {
-  drawBox(context, {
-    x: 1010, y: GROUND - 84, width: 128, height: 84, radius: 16, fill: '#7CC8EE', outline: OUTLINE,
-  });
-  drawBox(context, { x: 1026, y: GROUND - 91, width: 96, height: 12, radius: 5, fill: DARK_METAL });
-  drawBox(context, { x: 1134, y: GROUND - 60, width: 16, height: 10, radius: 4, fill: DARK_METAL });
 }
 
 function drawTap(context, x) {
@@ -257,15 +219,18 @@ function drawTap(context, x) {
 }
 
 export function drawKitchen(context) {
-  drawWall(context);
+  for (const area of AREAS) drawWall(context, area);
+  drawWallShadow(context);
   for (const kitchenWindow of WINDOWS) drawWindow(context, kitchenWindow);
+  drawWallDecorations(context);
+  for (const area of AREAS.slice(1)) drawPillar(context, area.start);
+  drawLamps(context);
   drawShelvesAndRails(context);
-  for (const jar of JARS) drawJar(context, jar);
-  drawMug(context);
   drawFridge(context);
+  drawMicrowave(context);
   drawCupboards(context);
   drawWorktop(context);
   drawHobs(context);
-  drawToaster(context);
+  drawDecorations(context);
   for (const tapX of TAPS) drawTap(context, tapX);
 }

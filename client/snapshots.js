@@ -4,10 +4,13 @@
 // a little in the past. Then we usually know the position before and after that moment,
 // and can draw a point between them.
 
-const TICKS_PER_SECOND = 60;
-const DELAY = 6;              // ticks, which is 0.1 seconds: the time between two snapshots, twice
+export const TICKS_PER_SECOND = 60;
+export const DELAY = 6;              // ticks, which is 0.1 seconds: the time between two snapshots, twice
 const CLOCK_CORRECTION = 0.1; // the part of a clock error that we fix with each snapshot
 const LARGEST_CLOCK_ERROR = 30;   // ticks. After a longer gap, such as a hidden page, jump.
+
+// While you are alone, or before the first message
+export const NO_WORLD = { players: [], shots: [], items: [], stove: 'off', winnerId: 0, secondsToNextRound: 0 };
 
 function between(start, end, part) {
   return start + (end - start) * part;
@@ -24,7 +27,7 @@ function playerBetween(older, newer, part) {
 }
 
 function shotBetween(older, newer, part) {
-  return { ...newer, x: between(older.x, newer.x, part) };
+  return { ...newer, x: between(older.x, newer.x, part), y: between(older.y, newer.y, part) };
 }
 
 // Mixes each thing in newer with the same thing in older. A thing that is new has nothing to mix with.
@@ -33,6 +36,17 @@ function mixLists(older, newer, part, mix) {
     const before = older.find(other => other.id === thing.id);
     return before ? mix(before, thing, part) : thing;
   });
+}
+
+// The world at a moment between two snapshots
+export function mixWorlds(older, newer, tick) {
+  const part = (tick - older.tick) / (newer.tick - older.tick);
+  const safePart = Math.max(0, Math.min(1, part));
+  return {
+    ...older,
+    players: mixLists(older.players, newer.players, safePart, playerBetween),
+    shots: mixLists(older.shots, newer.shots, safePart, shotBetween),
+  };
 }
 
 export class Snapshots {
@@ -68,16 +82,8 @@ export class Snapshots {
   // The world at the moment that we draw now.
   world() {
     const [older, newer] = this.list;
-    if (!older) return { players: [], shots: [], winnerId: 0, secondsToNextRound: 0 };
+    if (!older) return NO_WORLD;
     if (!newer) return older;   // the next message is late, so wait at the last known place
-
-    const part = (this.drawnTick - older.tick) / (newer.tick - older.tick);
-    const safePart = Math.max(0, Math.min(1, part));
-    return {
-      players: mixLists(older.players, newer.players, safePart, playerBetween),
-      shots: mixLists(older.shots, newer.shots, safePart, shotBetween),
-      winnerId: older.winnerId,
-      secondsToNextRound: older.secondsToNextRound,
-    };
+    return mixWorlds(older, newer, this.drawnTick);
   }
 }

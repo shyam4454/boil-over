@@ -1,8 +1,10 @@
 // Draws one kettle: its body, steam, name and heat.
+import { ITEM_LOOKS } from './items.js';
 import { WIDTH, HEIGHT, SPEED, RELOAD_STEPS, FLY } from './movement.js';
 
 const FULL_CIRCLE = Math.PI * 2;
 const HITS_TO_BOIL_OVER = 3;   // the same as in Fight.java
+const HEAT_PER_HIT = 2;
 
 const COLOURS = ['#FFC93C', '#FF6A3D', '#6CB8E8', '#F4EBD2', '#A8E06B', '#D9A0E8'];
 export const OUTLINE = '#221C18';
@@ -34,19 +36,55 @@ function drawJetpackSteam(context) {
   }
 }
 
+// Shows which weapon this kettle has found, in the colour of the item.
+function drawWeaponGlow(context, weapon) {
+  context.globalAlpha *= 0.4;
+  context.fillStyle = ITEM_LOOKS[weapon].colour;
+  fillCircle(context, 0, -HEIGHT / 2, 44);
+  context.globalAlpha /= 0.4;
+}
+
+// The pan is always in front, because it protects only that side.
+function drawPan(context, facing) {
+  context.lineCap = 'round';
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 9;
+  context.beginPath();
+  context.moveTo(facing * 43, -HEIGHT / 2 - 24);
+  context.lineTo(facing * 43, -HEIGHT / 2 - 46);
+  context.stroke();
+  context.fillStyle = '#6E8C92';
+  context.lineWidth = 5;
+  context.beginPath();
+  context.ellipse(facing * 43, -HEIGHT / 2, 9, 27, 0, 0, FULL_CIRCLE);
+  context.fill();
+  context.stroke();
+}
+
 function drawName(context, name, colour) {
   context.fillStyle = colour;
   context.textAlign = 'center';
   context.font = '800 17px system-ui, sans-serif';
+  // The dark edge keeps it readable in front of bright things
+  context.lineJoin = 'round';
+  context.lineWidth = 5;
+  context.strokeStyle = OUTLINE;
+  context.strokeText(name, 0, -66);
   context.fillText(name, 0, -66);
 }
 
-// One dot for each hit that a kettle can take. Red dots are hits.
+// One dot for each hit that a kettle can take. Red dots are hits, and half a dot is a pea.
 function drawHeat(context, heat) {
   if (heat === 0) return;
   for (let i = 0; i < HITS_TO_BOIL_OVER; i++) {
-    context.fillStyle = i < heat ? HOT : 'rgba(255,247,227,0.4)';
-    fillCircle(context, (i - 1) * 14, -90, 5);
+    const x = (i - 1) * 14;
+    const partHot = Math.max(0, Math.min(1, heat / HEAT_PER_HIT - i));
+    context.fillStyle = 'rgba(255,247,227,0.4)';
+    fillCircle(context, x, -90, 5);
+    context.fillStyle = HOT;
+    context.beginPath();
+    context.arc(x, -90, 5, Math.PI / 2, Math.PI / 2 + partHot * FULL_CIRCLE);
+    context.fill();
   }
 }
 
@@ -101,12 +139,14 @@ export function drawKettle(context, player, { name, nameColour }) {
   const isFlying = (player.buttons & FLY) !== 0 && player.water > 0;
 
   context.save();
-  if (player.safe) context.globalAlpha = 0.5;   // see-through while it cannot be hit
+  if (player.safe) context.globalAlpha *= 0.5;   // see-through while it cannot be hit
   context.translate(player.x + WIDTH / 2, player.y + HEIGHT);   // (0, 0) is now between its feet
+  if (player.weapon !== 'DROP') drawWeaponGlow(context, player.weapon);
   if (isFlying) drawJetpackSteam(context);
   drawName(context, name, nameColour);
   drawHeat(context, player.heat);
   drawMuzzleSteam(context, player.facing, player.reload);
+  if (player.pan > 0) drawPan(context, player.facing);
 
   // Lean around the middle of the kettle, not around its feet
   context.translate(0, -HEIGHT / 2);
