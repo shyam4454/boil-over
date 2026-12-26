@@ -2,13 +2,13 @@
 //
 // The server still decides. Each world message says where you really are, and how many of your
 // presses the server has used. We start from there and play the unused presses again.
-import { step, newPlayer } from './movement.js';
+import { step, stepInBubble, newPlayer } from './movement.js';
 
 const KEEP_ERROR = 0.85;     // the part of a visible error that is left after each step
 const LARGEST_SLIDE = 200;   // for a larger error, jump. A long slide through shelves looks worse.
 
 // Decided only by the server. We never guess these.
-const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, knockedOutBy: 0, safe: false, weapon: 'DROP', pan: 0, frozen: 0, flipped: 0 };
+const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, knockedOutBy: 0, safe: false, weapon: 'DROP', pan: 0, frozen: 0, flipped: 0, bubble: 0 };
 
 export class Prediction {
   constructor() {
@@ -48,9 +48,11 @@ export class Prediction {
   // The same as move() in Player.java. A helpless kettle cannot use its buttons.
   move(buttons) {
     const isHelpless = this.player.frozen > 0 || this.player.flipped > 0;
-    step(this.player, isHelpless ? 0 : buttons);
+    if (this.player.bubble > 0) stepInBubble(this.player, buttons);
+    else step(this.player, isHelpless ? 0 : buttons);
     if (this.player.frozen > 0) this.player.frozen--;
     if (this.player.flipped > 0) this.player.flipped--;
+    if (this.player.bubble > 0) this.player.bubble--;
   }
 
   // Compares our guess with the server's answer.

@@ -2,6 +2,10 @@ package boilover;
 
 /** One flying shot. The weapon decides how it moves. */
 final class Shot {
+    // The drawn body of a kettle is a little smaller than the space that it needs to stand
+    private static final double BODY_MARGIN = 4;
+    private static final double BUBBLE_RADIUS = 44;           // these two are for the bubble around a kettle
+    private static final double BUBBLE_MIDDLE_ABOVE = 4;
     private static final double SPEED_AFTER_BOUNCE = 0.85;
     private static final double SPEED_AFTER_SLIDING = 0.92;   // what is left after each tick on the ground
 
@@ -18,6 +22,17 @@ final class Shot {
     private boolean hasLanded;
     private int ticksLeft;
 
+    /**
+     * The shooter aims at kettles that are drawn a little in the past. We look at the same moment,
+     * so that a shot that touches a kettle on the shooter's screen also hits it here.
+     */
+    private int ticksBack;
+
+    // Set when it hits a kettle
+    private Player target;
+    private double targetMovedX;
+    private double targetMovedY;
+
     Shot(long id, Player owner, Weapon weapon, double vy) {
         this.id = id;
         this.owner = owner;
@@ -30,6 +45,7 @@ final class Shot {
         this.speed = weapon.speed;
         this.vy = vy;
         this.ticksLeft = weapon.lifeTicks;
+        this.ticksBack = owner.screenDelay();
     }
 
     void move() {
@@ -46,10 +62,38 @@ final class Shot {
         return ticksLeft <= 0 || x < 0 || x > Kitchen.WORLD_WIDTH || hitsSolidThing();
     }
 
+    /** True if the round shot touches the body, or the bubble around it. client/own-shots.js does the same. */
     boolean touches(Player player) {
-        double radius = weapon.radius;
-        return x + radius > player.x && x - radius < player.x + Player.WIDTH
-            && y + radius > player.y && y - radius < player.y + Player.HEIGHT;
+        double left = player.xBefore(ticksBack);
+        double top = player.yBefore(ticksBack);
+        if (player.isInBubble()) {
+            double middleX = left + Player.WIDTH / 2;
+            double middleY = top + Player.HEIGHT / 2 - BUBBLE_MIDDLE_ABOVE;
+            return Math.hypot(x - middleX, y - middleY) < weapon.radius + BUBBLE_RADIUS;
+        }
+        double nearestX = Math.clamp(x, left + BODY_MARGIN, left + Player.WIDTH - BODY_MARGIN);
+        double nearestY = Math.clamp(y, top + BODY_MARGIN, top + Player.HEIGHT);
+        return Math.hypot(x - nearestX, y - nearestY) < weapon.radius;
+    }
+
+    void rememberHit(Player player) {
+        target = player;
+        targetMovedX = player.xBefore(0) - player.xBefore(ticksBack);
+        targetMovedY = player.yBefore(0) - player.yBefore(ticksBack);
+    }
+
+    /** The id of the kettle that it hit, or 0. */
+    int hitId() {
+        return target == null ? 0 : target.id;
+    }
+
+    /** How far the target went between the moment that the shooter saw and the real one. */
+    double targetMovedX() {
+        return targetMovedX;
+    }
+
+    double targetMovedY() {
+        return targetMovedY;
     }
 
     /** A pan sends it back. From now on it belongs to the player with the pan. */
@@ -58,6 +102,7 @@ final class Shot {
         direction = -direction;
         x = blocker.centreX() + direction * (Player.WIDTH / 2 + weapon.radius);
         ticksLeft = weapon.lifeTicks;
+        ticksBack = 0;   // nobody aimed this one
     }
 
     /** Something that lies on the ground is no longer flying at anybody, so a pan cannot stop it. */

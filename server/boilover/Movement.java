@@ -17,6 +17,13 @@ public final class Movement {
     static final double SHOT_WATER = 8;    // one shot uses this much of the same water that you fly with
     static final int RELOAD_STEPS = 20;    // one third of a second between shots
 
+    // Inside a bubble there is no gravity, and you can only steer it slowly
+    private static final double BUBBLE_PUSH = 700;
+    private static final double BUBBLE_SLOWDOWN = 0.93;
+    private static final double BUBBLE_RISE = 380;
+    private static final double BUBBLE_BRAKE = 4;
+    private static final double BUBBLE_CEILING = 60;   // a little below the real one, so that the whole bubble is visible
+
     static final int LEFT = 1, RIGHT = 2, FLY = 4, DOWN = 8, SHOOT = 16;
 
     private static final double MAX_FALL_SPEED = 620;
@@ -37,6 +44,23 @@ public final class Movement {
         moveVertically(p, buttons);
         if (!flying) refillWater(p);
         shoot(p, buttons);
+    }
+
+    /** One step for a player who is trapped in a bubble. It floats up and waits at the ceiling. */
+    static void stepInBubble(Player p, int buttons) {
+        double acceleration = 0;
+        if ((buttons & LEFT) != 0) acceleration -= BUBBLE_PUSH;
+        if ((buttons & RIGHT) != 0) acceleration += BUBBLE_PUSH;
+        p.vx = (p.vx + acceleration * DT) * BUBBLE_SLOWDOWN;
+        double wantedVy = (BUBBLE_CEILING - p.y) * BUBBLE_BRAKE;   // slower and slower near the ceiling
+        if (wantedVy < -BUBBLE_RISE) wantedVy = -BUBBLE_RISE;
+        p.vy += (wantedVy - p.vy) * 0.1;
+
+        moveSideways(p);
+        moveVertically(p, buttons);
+
+        p.shotFired = false;
+        if (p.reload > 0) p.reload--;
     }
 
     // 1. Sideways speed

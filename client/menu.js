@@ -6,6 +6,8 @@ const menu = document.getElementById('menu');
 const menuMessage = document.getElementById('menu-message');
 const startForm = document.getElementById('start-form');
 const nameBox = document.getElementById('name');
+const lengthRow = document.getElementById('length-row');
+const lengthBox = document.getElementById('length');
 const createButton = document.getElementById('create');
 const easyButton = document.getElementById('easy');
 const normalButton = document.getElementById('normal');
@@ -32,6 +34,7 @@ function openMenu(message) {
   // A friend who opens an invite link needs only one button
   const isInvited = roomInAddress() !== null;
   createButton.textContent = isInvited ? 'Join game' : 'Play with friends';
+  lengthRow.hidden = isInvited;   // the friend who made the game has chosen
   easyButton.hidden = isInvited;
   normalButton.hidden = isInvited;
   practiseButton.hidden = isInvited;
@@ -97,13 +100,13 @@ export function startMenu({ joinRoom, practise, endGame }) {
   }
 
   function setButtonsDisabled(isDisabled) {
-    for (const button of [createButton, easyButton, normalButton]) button.disabled = isDisabled;
+    for (const button of [createButton, easyButton, normalButton, practiseButton]) button.disabled = isDisabled;
   }
 
   async function createAndEnter(bots) {
     setButtonsDisabled(true);   // a double click must not make two rooms
     try {
-      const code = await createRoom(bots);
+      const code = await createRoom(bots, lengthBox.value);
       setRoomInAddress(code);
       enter(code);
     } catch (error) {

@@ -8,8 +8,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -61,7 +63,8 @@ class PlaySocket extends TextWebSocketHandler {
         session.setTextMessageSizeLimit(LONGEST_MESSAGE);
         setIdleTimeout(session);
 
-        Thread writer = Thread.ofVirtual().unstarted(() -> sendMessages(session, connection));
+        boolean canDecompress = addressValue(session, "compress").equals("yes");
+        Thread writer = Thread.ofVirtual().unstarted(() -> sendMessages(session, connection, canDecompress));
         MessageLimit messageLimit =
             new MessageLimit(limits.messagesPerSecond(), limits.messageBurst(), System.nanoTime());
         clients.put(session.getId(), new Client(room, connection, messageLimit, writer));
@@ -96,14 +99,21 @@ class PlaySocket extends TextWebSocketHandler {
     }
 
     /** Runs on its own virtual thread for each browser, so a slow browser makes only itself wait. */
-    private void sendMessages(WebSocketSession session, Connection connection) {
+    private void sendMessages(WebSocketSession session, Connection connection, boolean canDecompress) {
         try {
-            while (true) session.sendMessage(new TextMessage(connection.takeMessage()));
+            while (true) session.sendMessage(forBrowser(connection.takeMessage(), canDecompress));
         } catch (InterruptedException e) {
             // The browser has gone, and afterConnectionClosed stopped this thread
         } catch (IOException | IllegalStateException e) {
             log.debug("Could not send to a browser that has gone", e);
         }
+    }
+
+    /** Old browsers cannot decompress, so they get plain text. */
+    private static WebSocketMessage<?> forBrowser(OutgoingMessage message, boolean canDecompress) {
+        return canDecompress && message.isWorthCompressing()
+            ? new BinaryMessage(message.compressed())
+            : new TextMessage(message.text());
     }
 
     /** The address looks like /play?room=K7RMW2QX&name=Whistler&key=... Returns an empty text if the value is not there. */

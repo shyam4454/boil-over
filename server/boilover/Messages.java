@@ -2,6 +2,7 @@ package boilover;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The messages that browsers receive. Jackson turns each record into JSON with the same names. */
@@ -14,9 +15,9 @@ final class Messages {
     private record Refused(String type, String reason) {
     }
 
-    /** winnerId is 0 while a round is being played. */
+    /** winnerId is 0 while a round is being played. pointsToWin is 0 if the round ends after some minutes. */
     private record World(
-        String type, long tick, int winnerId, int secondsToNextRound,
+        String type, long tick, int winnerId, int secondsToNextRound, int secondsLeft, int pointsToWin,
         List<PlayerView> players, List<ShotView> shots, List<Item> items, String stove
     ) {
     }
@@ -25,20 +26,25 @@ final class Messages {
         int id, String name, boolean bot,
         double x, double y, double vx, double vy, double water, boolean onGround, int facing, int reload,
         int buttons, long inputsUsed,
-        int heat, int score, boolean knockedOut, int knockedOutBy, boolean safe, Weapon weapon, int pan, int frozen, int flipped, int ping
+        int heat, int score, boolean knockedOut, int knockedOutBy, boolean safe, Weapon weapon, int pan, int frozen, int flipped, int bubble, int ping
     ) {
         static PlayerView of(Player p) {
             return new PlayerView(
                 p.id, p.name, p.isBot,
                 p.x, p.y, p.vx, p.vy, p.water, p.onGround, p.facing, p.reload,
                 p.buttons, p.inputs.used(),
-                p.heat, p.score, p.isKnockedOut(), p.knockedOutBy, p.isSafe(), p.weapon, p.panBlocks, p.frozenTicks, p.flippedTicks, p.pingMillis);
+                p.heat, p.score, p.isKnockedOut(), p.knockedOutBy, p.isSafe(), p.weapon, p.panBlocks, p.frozenTicks, p.flippedTicks, p.bubbleTicks, p.pingMillis);
         }
     }
 
-    private record ShotView(long id, int ownerId, Weapon weapon, int direction, double x, double y, long press, int part) {
+    /** hitId is 0 until it hits a kettle. This is then the last message about the shot. */
+    private record ShotView(
+        long id, int ownerId, Weapon weapon, int direction, double x, double y, long press, int part,
+        int hitId, double targetMovedX, double targetMovedY
+    ) {
         static ShotView of(Shot shot) {
-            return new ShotView(shot.id, shot.owner.id, shot.weapon, shot.direction, shot.x, shot.y, shot.press, shot.part);
+            return new ShotView(shot.id, shot.owner.id, shot.weapon, shot.direction, shot.x, shot.y, shot.press, shot.part,
+                shot.hitId(), shot.targetMovedX(), shot.targetMovedY());
         }
     }
 
@@ -57,9 +63,10 @@ final class Messages {
     static String world(long tick, List<Player> players, Fight fight) {
         int winnerId = fight.winner() == null ? 0 : fight.winner().id;
         List<PlayerView> playerViews = players.stream().map(PlayerView::of).toList();
-        List<ShotView> shotViews = fight.shots().stream().map(ShotView::of).toList();
+        List<ShotView> shotViews = Stream.concat(fight.shots().stream(), fight.endedShots().stream()).map(ShotView::of).toList();
         String stove = fight.stoveState().name().toLowerCase(Locale.ROOT);
         return JSON.writeValueAsString(new World(
-            "world", tick, winnerId, fight.secondsToNextRound(), playerViews, shotViews, fight.items(), stove));
+            "world", tick, winnerId, fight.secondsToNextRound(), fight.secondsLeft(), fight.pointsToWin(),
+            playerViews, shotViews, fight.items(), stove));
     }
 }

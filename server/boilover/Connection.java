@@ -19,7 +19,7 @@ final class Connection {
 
     static final int LONGEST_PING_MILLIS = 1000;
 
-    private final BlockingQueue<String> outbox = new ArrayBlockingQueue<>(OUTBOX_SIZE);
+    private final BlockingQueue<OutgoingMessage> outbox = new ArrayBlockingQueue<>(OUTBOX_SIZE);
 
     // The game loop asks and a connection thread hears the answer, so these methods are synchronized
     private boolean isWaiting;
@@ -29,12 +29,12 @@ final class Connection {
     private int pingMillis;
 
     /** Never waits. If the browser is too slow, the oldest message is dropped. */
-    void send(String text) {
-        while (!outbox.offer(text)) outbox.poll();
+    void send(OutgoingMessage message) {
+        while (!outbox.offer(message)) outbox.poll();
     }
 
     /** Waits until there is a message to send. */
-    String takeMessage() throws InterruptedException {
+    OutgoingMessage takeMessage() throws InterruptedException {
         return outbox.take();
     }
 

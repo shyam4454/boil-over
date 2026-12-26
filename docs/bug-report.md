@@ -2,7 +2,22 @@
 
 Checked on 26 December 2026, version `308e548`.
 
-**Fixed since then, not yet online:** 1, 2, 3, 4, 6 and 7. The descriptions below show how the game behaved before.
+**All of them are now closed.** The descriptions below show how the game behaved before, and what I suggested then. This is what happened:
+
+| # | Result |
+| --- | --- |
+| 1, 3 | Each browser gets a secret key. With it, a new connection gets its number, name and score back for two minutes. A silent player lets go of every button after half a second, and is gone after 10 to 20 seconds |
+| 2 | An empty room waits 10 minutes. If there is no space, one that has been empty for a minute makes room |
+| 4 | 10 rooms for each internet address. Checked on the live server, also with a false address |
+| 5 | The game compresses its own messages, because the option of the WebSocket does not get through the network of Render. About 36 kB a second became 10 to 13 |
+| 6 | A hidden page connects again only when somebody looks at it |
+| 7 | The number of a player who has left stays reserved for two minutes, which is longer than the pause between two rounds |
+| 8, 9, 13, 14, 15, 17 | Fixed as suggested |
+| 10 | Mostly a false alarm. My first test had no graphics card. With one, the game keeps 60 pictures a second even on a processor slowed four times (7.7 ms for a picture, now 6.8 ms) |
+| 11 | The kitchen is drawn again only when the size has been still for 0.2 seconds |
+| 12 | The server logs the error and stops, so that the host can start a fresh one |
+| New | A shot could hurt a kettle that it only passed. In my test, 29 of 41 hits did not visibly touch on the shooter's screen. Now it is 1 of 127. The server looks at the moment that the shooter saw, the hit area is round, and shots are drawn until they touch |
+| 16 | No change needed. The page encodes every address itself, so a player sees "That game has ended" |
 
 **Proven** means that I made the bug happen on a local copy. **From the code** means that I read it but did not make it happen.
 

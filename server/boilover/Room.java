@@ -58,13 +58,13 @@ class Room {
     private record LeftPlayer(Player player, int round, long leftAt) {
     }
 
-    Room(String code, String creator, int maxPlayers, BotLevel botLevel, long now) {
+    Room(String code, String creator, int maxPlayers, BotLevel botLevel, GameLength length, long now) {
         this.code = code;
         this.creator = creator;
         this.maxPlayers = maxPlayers;
         this.emptySince = now;
         Random random = new Random();
-        this.fight = new Fight(random);
+        this.fight = new Fight(random, length);
         this.bots = new Bots(botLevel, random);
     }
 
@@ -86,7 +86,7 @@ class Room {
         LeftPlayer before = leftPlayers.remove(key);
         Player player = before == null ? newPlayer(wantedName) : playerAgain(before);
         // Send the welcome before adding the player, so that it always arrives before the first world message
-        connection.send(Messages.welcome(player.id, player.key));
+        connection.send(new OutgoingMessage(Messages.welcome(player.id, player.key)));
         players.put(connection, player);
         log.info("Room {}: player {} {}. Playing now: {}",
             code, player.id, before == null ? "joined" : "came back", players.size());
@@ -193,6 +193,7 @@ class Room {
         players.forEach((connection, player) -> player.pingMillis = connection.pingMillis());
         if (ticks % TICKS_PER_QUESTION == 0) askEveryone();
         sendWorld(everyone);
+        fight.forgetEndedShots();
     }
 
     /** The world message with this tick is the question. */
@@ -204,7 +205,7 @@ class Room {
 
     /** Sends the same message to every browser. */
     private void sendWorld(List<Player> everyone) {
-        String message = Messages.world(ticks, everyone, fight);
+        OutgoingMessage message = new OutgoingMessage(Messages.world(ticks, everyone, fight));
         for (Connection connection : players.keySet()) {
             connection.send(message);   // never waits, so a slow browser cannot stop the game
         }

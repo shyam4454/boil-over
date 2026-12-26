@@ -46,7 +46,7 @@ export function showResults(players, world, myId) {
   const readyCount = people.filter(player => (player.buttons & REPLAY) !== 0).length;
 
   panel.hidden = false;
-  fillScoreCard(scoreList, players, myId);
+  fillScoreCard(scoreList, players, world.pointsToWin, myId);
   if (world.winnerId === myId) setText(title, 'You win!');
   else setText(title, winner ? `${winner.name} wins!` : 'Round over');   // the winner may have left
   setText(replayButton, wantsReplay ? 'Ready' : 'Replay');
@@ -59,5 +59,6 @@ export function showResults(players, world, myId) {
 
 replayButton.addEventListener('click', askForReplay);
 addEventListener('keydown', event => {
-  if (event.code === 'KeyR' && !panel.hidden) askForReplay();
+  const isShortcut = event.ctrlKey || event.altKey || event.metaKey;   // Ctrl+R loads the page again
+  if (event.code === 'KeyR' && !isShortcut && !panel.hidden) askForReplay();
 });

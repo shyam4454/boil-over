@@ -21,6 +21,7 @@ export const ITEM_LOOKS = {
   PAN: { colour: '#A9C3C7', text: 'Pan: face the shots' },
   FREEZE: { colour: '#BDEBFF', text: 'Ice cube: freeze somebody' },
   SOAP: { colour: '#C8F0E4', text: 'Soap: make somebody slip' },
+  BUBBLE: { colour: '#9FE3F5', text: 'Bubble gun: trap, then shoot' },
   TACKS: { colour: '#FF8A8A', text: 'Thumb tacks: two hits each!' },
 };
 
@@ -205,6 +206,50 @@ export function drawTack(context, scale) {
   context.restore();
 }
 
+// A soap bubble. Also the one around a trapped kettle and the flying one.
+export function drawBubble(context, x, y, radius) {
+  context.save();
+  context.translate(x, y);
+  context.fillStyle = 'rgba(190,240,255,0.22)';
+  context.beginPath();
+  context.arc(0, 0, radius, 0, FULL_CIRCLE);
+  context.fill();
+  context.lineWidth = Math.max(1.5, radius * 0.08);
+  context.strokeStyle = 'rgba(235,252,255,0.95)';
+  context.stroke();
+  // Colours like on a real bubble
+  for (const [colour, start] of [['rgba(255,140,200,0.8)', 0.3], ['rgba(140,255,200,0.8)', 1.2]]) {
+    context.strokeStyle = colour;
+    context.beginPath();
+    context.arc(0, 0, radius * 0.86, start, start + 0.8);
+    context.stroke();
+  }
+  context.fillStyle = 'rgba(255,255,255,0.9)';
+  context.beginPath();
+  context.ellipse(-radius * 0.42, -radius * 0.48, radius * 0.22, radius * 0.12, -0.7, 0, FULL_CIRCLE);
+  context.fill();
+  context.restore();
+}
+
+function drawBubbleGun(context) {
+  context.fillStyle = '#FF7A59';
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 2.5;
+  context.beginPath();
+  context.roundRect(-14, -3, 17, 8, 3);   // the barrel
+  context.roundRect(-13, 3, 6, 11, 2);    // the grip
+  context.stroke();
+  context.fill();
+  for (const [x, y, radius] of [[8, -2, 5], [2, -11, 4], [12, -11, 3]]) {
+    context.fillStyle = 'rgba(255,255,255,0.85)';
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(x, y, radius, 0, FULL_CIRCLE);
+    context.fill();
+    context.stroke();
+  }
+}
+
 function drawPicture(context, kind) {
   if (kind === 'WATER') {
     drawDrop(context, 0, 1, 1.2, '#FFFFFF');
@@ -223,6 +268,8 @@ function drawPicture(context, kind) {
   } else if (kind === 'SOAP') {
     context.translate(0, 2);
     drawSoap(context, 0.8);
+  } else if (kind === 'BUBBLE') {
+    drawBubbleGun(context);
   } else if (kind === 'TACKS') {
     context.rotate(-Math.PI / 4);
     drawTack(context, 0.85);

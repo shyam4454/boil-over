@@ -20,9 +20,10 @@ function afterTestDelay(action) {
   else action();
 }
 
-// Asks the server for a new room and returns its code. bots is 'NONE', 'EASY' or 'NORMAL'. Throws an Error if there is none.
-export async function createRoom(bots) {
-  const response = await fetch(`/api/rooms?bots=${bots}`, { method: 'POST' });
+// Asks the server for a new room and returns its code. Throws an Error if there is none.
+// bots is 'NONE', 'EASY' or 'NORMAL'. length is a name from GameLength.java.
+export async function createRoom(bots, length) {
+  const response = await fetch(`/api/rooms?bots=${bots}&length=${length}`, { method: 'POST' });
   if (!response.ok) throw new Error(`The server answered ${response.status}`);
   const room = await response.json();
   return room.code;
@@ -32,6 +33,14 @@ export async function createRoom(bots) {
 // The tick in each world message tells us the question. Both numbers are the same as in Room.java.
 const ANSWER = 64;
 const TICKS_PER_QUESTION = 120;
+
+// The server compresses its long messages, unless this browser is too old for that.
+const canDecompress = 'DecompressionStream' in window;
+
+function decompress(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Response(stream).text();
+}
 
 let question = 0;
 let socket = null;
@@ -51,11 +60,14 @@ export function connect(roomCode, name, handlers) {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const key = seat?.roomCode === roomCode ? seat.key : '';
   // Not URLSearchParams: it writes a space as +, and the server would lose the space
-  const values = `room=${encodeURIComponent(roomCode)}&name=${encodeURIComponent(name)}&key=${encodeURIComponent(key)}`;
+  const values = `room=${encodeURIComponent(roomCode)}&name=${encodeURIComponent(name)}&key=${encodeURIComponent(key)}`
+    + (canDecompress ? '&compress=yes' : '');
   const newSocket = new WebSocket(`${protocol}//${location.host}/play?${values}`);
+  newSocket.binaryType = 'arraybuffer';
   socket = newSocket;
 
   let isFinished = false;
+  let lastRead = Promise.resolve();   // the messages wait for each other, so that they stay in order
   let lastMessageTime = Infinity;   // the silence starts to count when the connection opens
 
   function finish() {
@@ -83,7 +95,17 @@ export function connect(roomCode, name, handlers) {
 
   newSocket.addEventListener('message', event => {
     lastMessageTime = performance.now();
-    const message = JSON.parse(event.data);
+    const isCompressed = event.data instanceof ArrayBuffer;
+    const text = isCompressed ? decompress(event.data) : event.data;
+    lastRead = lastRead.then(() => text).then(receive).catch(error => {
+      console.error('Could not read a message', error);
+      reconnect();
+    });
+  });
+
+  function receive(text) {
+    if (isFinished) return;   // we left while this message was being decompressed
+    const message = JSON.parse(text);
     if (message.type === 'refused') {
       finish();
       net.status = 'alone';
@@ -95,7 +117,7 @@ export function connect(roomCode, name, handlers) {
       // With the test delay, a message can still be waiting when the connection ends
       if (!isFinished) handleMessage(message, roomCode, handlers);
     });
-  });
+  }
 
   // This also runs when the server cannot be reached at all
   newSocket.addEventListener('close', reconnect);

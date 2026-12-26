@@ -9,14 +9,17 @@
 </head>
 <body>
 <header>
-  <h1>Boil Over</h1>
-  <span class="help keyboard-help">W to fly, A and D to move, F to shoot</span>
-  <span class="help touch-help">Left thumb: drag to fly. Right thumb: shoot</span>
-  <span id="status" role="status">Playing alone</span>
-  <span class="water">Water <span id="tank"><span id="fill"></span></span></span>
-  <button id="mute" type="button">Sound on</button>
-  <button id="invite" type="button" hidden>Copy invite link</button>
-  <button id="end" type="button">End game</button>
+  <div class="bar-left">
+    <h1>Boil Over</h1>
+    <span id="status" role="status">Playing alone</span>
+  </div>
+  <p id="goal" hidden></p>
+  <div class="bar-right">
+    <span class="water">Water <span id="tank"><span id="fill"></span></span></span>
+    <button id="mute" type="button">Sound on</button>
+    <button id="invite" type="button" hidden>Copy invite link</button>
+    <button id="end" type="button">End game</button>
+  </div>
 </header>
 <main>
   <canvas id="game" tabindex="0" aria-label="Kitchen game. Fly with W, A and D and shoot with F. On a touch screen, drag on the left to fly and press on the right to shoot."></canvas>
@@ -47,6 +50,21 @@
         <label class="name">Your name
           <input id="name" type="text" maxlength="12" autocomplete="nickname" spellcheck="false">
         </label>
+        <label id="length-row" class="name">Game ends
+          <select id="length">
+            <optgroup label="After some time">
+              <option value="MINUTES_3">after 3 minutes</option>
+              <option value="MINUTES_6">after 6 minutes</option>
+              <option value="MINUTES_9">after 9 minutes</option>
+              <option value="MINUTES_12">after 12 minutes</option>
+            </optgroup>
+            <optgroup label="At a score">
+              <option value="POINTS_10">when someone scores 10</option>
+              <option value="POINTS_20">when someone scores 20</option>
+              <option value="POINTS_25">when someone scores 25</option>
+            </optgroup>
+          </select>
+        </label>
         <button id="create" type="submit" class="main-button">Play with friends</button>
         <button id="easy" type="button">Easy bots</button>
         <button id="normal" type="button">Normal bots</button>
@@ -68,9 +86,11 @@
           <dd>Go to a tap</dd>
         </div>
       </dl>
-      <p class="rules">Flying and shooting use the same water. Three hits boil a kettle over. Five points win. Take the items, and keep off a red stove.</p>
+      <p class="rules">Flying and shooting use the same water. Three hits boil a kettle over. Take the items, and keep off a red stove.</p>
       <p class="turn-phone">Turn your phone sideways to see more of the kitchen.</p>
     </div>
+    <!-- A new tab, so that the game stays open -->
+    <p class="copyright">© 2026 <a href="https://shyamjoy.com" target="_blank" rel="noopener">shyamjoy.com</a></p>
   </section>
 </main>
 <script type="module" src="game.js"></script>

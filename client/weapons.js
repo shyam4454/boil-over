@@ -11,5 +11,6 @@ export const WEAPONS = {
   "TOAST": { "speed": 420, "radius": 15, "lifeTicks": 100, "gravity": 1300, "landing": "STOPS", "burst": 1, "startSpeedsY": [-700, -480] },
   "FREEZE": { "speed": 700, "radius": 13, "lifeTicks": 44, "gravity": 0, "landing": "STOPS", "burst": 1, "startSpeedsY": [0] },
   "SOAP": { "speed": 420, "radius": 14, "lifeTicks": 600, "gravity": 1100, "landing": "SLIDES", "burst": 1, "startSpeedsY": [-200] },
+  "BUBBLE": { "speed": 430, "radius": 20, "lifeTicks": 75, "gravity": -100, "landing": "STOPS", "burst": 1, "startSpeedsY": [0] },
   "TACKS": { "speed": 1100, "radius": 9, "lifeTicks": 40, "gravity": 0, "landing": "STOPS", "burst": 1, "startSpeedsY": [0] }
 };

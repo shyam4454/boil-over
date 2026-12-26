@@ -7,10 +7,11 @@
 export const TICKS_PER_SECOND = 60;
 export const DELAY = 6;              // ticks, which is 0.1 seconds: the time between two snapshots, twice
 const CLOCK_CORRECTION = 0.1; // the part of a clock error that we fix with each snapshot
+const TICKS_AT_THE_END = 1.5;     // at least one frame, also when frames are a little uneven
 const LARGEST_CLOCK_ERROR = 30;   // ticks. After a longer gap, such as a hidden page, jump.
 
 // While you are alone, or before the first message
-export const NO_WORLD = { players: [], shots: [], items: [], stove: 'off', winnerId: 0, secondsToNextRound: 0 };
+export const NO_WORLD = { players: [], shots: [], items: [], stove: 'off', winnerId: 0, secondsToNextRound: 0, secondsLeft: 0, pointsToWin: 0 };
 
 function between(start, end, part) {
   return start + (end - start) * part;
@@ -50,6 +51,23 @@ export function mixWorlds(older, newer, tick) {
   };
 }
 
+// Moves the end of each shot that hit somebody to the place where that kettle is drawn.
+// The server checked an older place, because the shooter saw the kettle there. And your own
+// kettle is drawn newer than the others. Without this, the shot would seem to end beside the kettle.
+function moveHitsToKettles(world, me) {
+  const myTruePlace = world.players.find(player => player.id === me.id) ?? me;
+  const shots = world.shots.map(shot => {
+    if (shot.hitId === 0) return shot;
+    const isMe = shot.hitId === me.id;
+    return {
+      ...shot,
+      x: shot.x + shot.targetMovedX + (isMe ? me.x - myTruePlace.x : 0),
+      y: shot.y + shot.targetMovedY + (isMe ? me.y - myTruePlace.y : 0),
+    };
+  });
+  return { ...world, shots };
+}
+
 export class Snapshots {
   constructor() {
     this.clear();
@@ -80,11 +98,16 @@ export class Snapshots {
     while (this.list.length > 1 && this.list[1].tick <= this.drawnTick) this.list.shift();
   }
 
-  // The world at the moment that we draw now.
-  world() {
+  // The world at the moment that we draw now. me is your own kettle as it is drawn.
+  world(me) {
     const [older, newer] = this.list;
     if (!older) return NO_WORLD;
     if (!newer) return older;   // the next message is late, so wait at the last known place
-    return mixWorlds(older, newer, this.drawnTick);
+    const world = mixWorlds(older, moveHitsToKettles(newer, me), this.drawnTick);
+    // The end of a shot is only in one snapshot. Draw it for one more moment, so that you see it touch.
+    if (this.drawnTick - older.tick < TICKS_AT_THE_END) {
+      world.shots.push(...moveHitsToKettles(older, me).shots.filter(shot => shot.hitId !== 0));
+    }
+    return world;
   }
 }

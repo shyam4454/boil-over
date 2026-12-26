@@ -23,7 +23,7 @@ class BotTest {
             players.add(player);
             bots.add(new Bot(player, BotLevel.NORMAL, random));
         }
-        Fight fight = new Fight(random);
+        Fight fight = new Fight(random, GameLength.POINTS_10);
         int rounds = 0;
         boolean wasWon = false;
         for (int tick = 0; tick < 10 * 60 * 60; tick++) {
@@ -48,7 +48,7 @@ class BotTest {
     private static int timesBoiledOver(BotLevel level, Random random) {
         Player idle = new Player(1);
         Bots bots = new Bots(level, random);
-        Fight fight = new Fight(random);
+        Fight fight = new Fight(random, GameLength.POINTS_10);
         int times = 0;
         for (int tick = 0; tick < 10 * 60 * 60; tick++) {
             List<Player> everyone = new ArrayList<>(List.of(idle));

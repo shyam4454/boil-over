@@ -19,6 +19,7 @@ function showMuted() {
 }
 
 function wakeAudio() {
+  if (!window.AudioContext) return;   // this browser plays no sound, and the game works without it
   audio ??= new AudioContext();
   if (audio.state === 'suspended') audio.resume();
 }
@@ -45,10 +46,18 @@ const playBoilOver = () => playTone({ from: 500, to: 2200, seconds: 0.6, volume:
 export const playBurst = () => playTone({ from: 190, to: 38, seconds: 0.45, volume: 0.28, shape: 'square' });
 export const playFreeze = () => playTone({ from: 2400, to: 1100, seconds: 0.35, volume: 0.1, shape: 'triangle' });
 // Two pitches that do not fit together sound like metal
+// Breaking glass: a few short high notes, one after another
+export function playShatter() {
+  const notes = [3100, 2300, 3600, 1900, 2800];
+  notes.forEach((from, i) => playTone({ from, to: from * 0.6, seconds: 0.12, volume: 0.09, shape: 'triangle', wait: i * 0.045 }));
+}
+
 export function playBlock() {
   playTone({ from: 1480, to: 1400, seconds: 0.5, volume: 0.1, shape: 'triangle' });
   playTone({ from: 2230, to: 2150, seconds: 0.35, volume: 0.07, shape: 'square' });
 }
+export const playTrap = () => playTone({ from: 260, to: 620, seconds: 0.4, volume: 0.12 });
+export const playPop = () => playTone({ from: 900, to: 180, seconds: 0.08, volume: 0.16, shape: 'triangle' });
 export const playSlip = () => playTone({ from: 350, to: 1300, seconds: 0.35, volume: 0.13 });
 export const playPickUp = () => playTone({ from: 600, to: 1200, seconds: 0.15, volume: 0.1 });
 function playWin() {

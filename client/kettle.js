@@ -1,5 +1,5 @@
 // Draws one kettle: its body, steam, name and heat.
-import { ITEM_LOOKS } from './items.js';
+import { ITEM_LOOKS, drawBubble } from './items.js';
 import { WIDTH, HEIGHT, SPEED, RELOAD_STEPS, FLY } from './movement.js';
 
 const FULL_CIRCLE = Math.PI * 2;
@@ -12,7 +12,13 @@ const HOT = '#FF5A3D';
 const PICTURE_SCALE = 0.56;   // the picture below is larger than a kettle in the world
 const MAX_TILT = 0.2;         // radians, at top speed
 
+const PUFF_COUNT = 12;
+const PUFF_SECONDS = 0.55;    // how long one puff lives
+const PUFF_PICTURE_SIZE = 64;
+
 const FLIP_TICKS = 75;        // the same as in Fight.java
+const BUBBLE_RADIUS = 46;
+const BUBBLE_WARNING = 40;    // ticks. Then the bubble shakes, because it will soon burst.
 const TURNING_PART = 0.25;    // of the flip, at its start and at its end. In between it lies on its lid.
 
 const BODY = new Path2D('M22 102C14 68 28 44 60 44C92 44 106 68 98 102Z');
@@ -30,13 +36,50 @@ function fillCircle(context, x, y, radius) {
   context.fill();
 }
 
-// Four puffs below the kettle. Each one is larger and fainter than the one before.
-function drawJetpackSteam(context) {
-  for (let i = 0; i < 4; i++) {
-    const side = i % 2 === 0 ? -5 : 5;
-    context.fillStyle = `rgba(255,255,255,${0.8 - i * 0.18})`;
-    fillCircle(context, side, 8 + i * 13, 7 + i * 1.5);
+// One soft puff, drawn once and then copied. Copying is much faster than a new gradient for every puff.
+function makePuffPicture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = PUFF_PICTURE_SIZE;
+  canvas.height = PUFF_PICTURE_SIZE;
+  const context = canvas.getContext('2d');
+  const middle = PUFF_PICTURE_SIZE / 2;
+  const gradient = context.createRadialGradient(middle, middle, 0, middle, middle, middle);
+  gradient.addColorStop(0, 'rgba(255,255,255,0.95)');
+  gradient.addColorStop(0.45, 'rgba(240,248,250,0.6)');
+  gradient.addColorStop(1, 'rgba(225,240,245,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, PUFF_PICTURE_SIZE, PUFF_PICTURE_SIZE);
+  return canvas;
+}
+const puffPicture = makePuffPicture();
+
+// The hot part of the jet, close to the kettle. Its length flickers.
+function drawJet(context, seconds, bend) {
+  for (const [width, length, colour] of [[11, 40, 'rgba(255,255,255,0.45)'], [6, 26, 'rgba(255,255,255,0.95)']]) {
+    const end = length * (0.9 + 0.12 * Math.sin(seconds * 47));
+    context.fillStyle = colour;
+    context.beginPath();
+    context.moveTo(-width, 0);
+    context.quadraticCurveTo(-width * 0.7, end * 0.6, bend * 0.25, end);
+    context.quadraticCurveTo(width * 0.7, end * 0.6, width, 0);
+    context.fill();
   }
+}
+
+// Puffs stream down, spread out and fade. They stay behind when the kettle moves sideways.
+function drawJetpackSteam(context, player) {
+  const seconds = performance.now() / 1000;
+  const bend = -player.vx * PUFF_SECONDS * 0.5;
+  const strength = context.globalAlpha;
+  for (let i = 0; i < PUFF_COUNT; i++) {
+    const age = (seconds / PUFF_SECONDS + i / PUFF_COUNT) % 1;   // 0 at the kettle, 1 when it is gone
+    const sway = Math.sin(i * 2.4 + player.id) * (3 + age * 16);
+    const radius = 8 + age * 17;
+    context.globalAlpha = strength * (1 - age) ** 1.3;
+    context.drawImage(puffPicture, sway + bend * age * age - radius, 6 + age * 78 - radius, radius * 2, radius * 2);
+  }
+  context.globalAlpha = strength;
+  drawJet(context, seconds, bend);
 }
 
 // Shows which weapon this kettle has found, in the colour of the item.
@@ -53,6 +96,12 @@ function flipAngle(flipped) {
   const turnDown = Math.min(1, done / TURNING_PART);
   const turnUp = Math.max(0, (done - 1 + TURNING_PART) / TURNING_PART);
   return (turnDown + turnUp) * Math.PI;
+}
+
+function drawBubbleAround(context, player) {
+  const isEnding = player.bubble < BUBBLE_WARNING;
+  const shake = isEnding ? Math.sin(player.bubble * 1.3) * 3 : 0;
+  drawBubble(context, player.x + WIDTH / 2 + shake, player.y + HEIGHT / 2 - 4, BUBBLE_RADIUS + Math.sin(player.bubble * 0.15) * 2);
 }
 
 // Three stars go round above a kettle that lies on its lid.
@@ -204,16 +253,19 @@ function drawIceBlock(context, player) {
 
 export function drawKettle(context, player, { name, nameColour, panSwing = 0 }) {
   if (player.knockedOut) return;   // effects.js draws the cloud of steam
-  const isHelpless = player.frozen > 0 || player.flipped > 0;
+  const isHelpless = player.frozen > 0 || player.flipped > 0 || player.bubble > 0;
   const isFlying = (player.buttons & FLY) !== 0 && player.water > 0 && !isHelpless;
 
   context.save();
   if (player.safe) context.globalAlpha *= 0.5;   // see-through while it cannot be hit
   context.translate(player.x + WIDTH / 2, player.y + HEIGHT);   // (0, 0) is now between its feet
   if (player.weapon !== 'DROP') drawWeaponGlow(context, player.weapon);
-  if (isFlying) drawJetpackSteam(context);
+  if (isFlying) drawJetpackSteam(context, player);
+  context.save();
+  if (player.bubble > 0) context.translate(0, -16);   // above the bubble, not on its edge
   drawName(context, name, nameColour);
   drawHeat(context, player.heat);
+  context.restore();
   drawMuzzleSteam(context, player.facing, player.reload);
   // The last block uses up the pan, but its swing must still be seen
   if (player.pan > 0 || panSwing > 0) drawPan(context, player.facing, panSwing);
@@ -231,4 +283,5 @@ export function drawKettle(context, player, { name, nameColour, panSwing = 0 }) 
   context.restore();
   if (player.frozen > 0) drawIceBlock(context, player);
   if (player.flipped > 0) drawDizzyStars(context, player);
+  if (player.bubble > 0) drawBubbleAround(context, player);
 }

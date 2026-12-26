@@ -4,7 +4,7 @@ A multiplayer browser game. Kettles with steam jetpacks fight in a kitchen. Crea
 
 **Play it now: https://boil-over.onrender.com** (the first start can take a minute, because the free server sleeps)
 
-Flying and shooting use the same water, so every attack leaves you less water to escape. Three hits make a kettle boil over. The first to five points wins the round. Then everyone can press Replay, or wait 15 seconds.
+Flying and shooting use the same water, so every attack leaves you less water to escape. Three hits make a kettle boil over. On the start screen you choose how a round ends: after 3, 6, 9 or 12 minutes, or when somebody has 10, 20 or 25 points. After a tie the next point wins, and the clock waits while you are alone. Then everyone can press Replay, or wait 15 seconds.
 
 The kitchen has three areas and is wider than the screen, so arrows point to the kettles you cannot see. Keep off the hobs: they flash as a warning, and then they burn.
 
@@ -22,6 +22,7 @@ The kitchen has three areas and is wider than the screen, so arrows point to the
 | Ice cube | Always in the fridge. Your next shot freezes a kettle for 2 seconds, so it cannot move or shoot |
 | Soap | At the sinks. You throw one bar, and it lies there for 10 seconds. An opponent who touches it flips onto the lid and cannot do anything for a moment |
 | Thumb tacks | On the picture shelf, every 20 seconds. The strongest weapon: each one counts as two hits, but you have them for only 4 seconds |
+| Bubble gun | Two bubbles. They do no harm, but a kettle that is hit floats to the ceiling for 3 seconds and can only steer slowly. Any other shot then boils it over at once |
 | Pan | Found on the pan rails. Sends four shots from the front back. It does not protect your back |
 
 Any other weapon from an item lasts 8 seconds.
@@ -53,6 +54,7 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 - **The game loop** moves every room 60 times a second and sends positions 20 times a second.
 - **Your own kettle moves at once.** The browser predicts it, then replays your newest presses on top of the server's answer.
 - **Other kettles are drawn 0.1 seconds in the past,** gliding between known positions.
+- **You hit what you see.** The server remembers where every kettle was for the last quarter of a second. It checks your shot against the moment that your screen was showing. Games call this lag compensation. The price: somebody who has just moved away can still be hit, so the server never looks back more than a quarter of a second.
 - **The rules exist in Java and JavaScript,** and a test compares 6,000 steps for exactly equal results.
 
 ## What is in here
@@ -80,6 +82,8 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 | `server/boilover/Movement.java`, `Fight.java`, `Bot.java` | The rules, the scores, and the bots |
 | `server/boilover/Weapon.java`, `Shot.java`, `Items.java`, `Stove.java` | What can hit you or help you |
 | `server/boilover/PlayerName.java` | Cleans the names that browsers send |
+| `server/boilover/GameLength.java` | When a round ends |
+| `server/boilover/OutgoingMessage.java` | One message for a whole room, compressed only once |
 | `server/boilover/InputQueue.java`, `Connection.java`, `MessageLimit.java`, `ClientAddress.java` | Safe hand-over between threads, and protection |
 | `config/application.properties` | The port and every limit |
 | `tests/boilover` | Automated tests |
@@ -92,7 +96,9 @@ Browser to server, 60 times a second: the numbers of the held buttons, added tog
 | --- | --- | --- | --- | --- | --- | --- |
 | Number | 1 | 2 | 4 | 8 | 16 | 32 |
 
-So flying right is `6`. The browser also adds `64` while the question of the server is 1. This is how the server measures the delay. The room and your name are in the address, for example `/play?room=K7RMW2QX&name=Whistler`. The server answers once with `{"type":"welcome","id":2,"key":"..."}`, and then 20 times a second with a `world` message: the tick, the winner of the round, the seconds until the next round, all players, shots and items, and the state of the stove. For each player, `inputsUsed` says how many of its messages the server has used. Each shot says which `press` fired it, so the browser can match it with the copy that it already drew.
+So flying right is `6`. The browser also adds `64` while the question of the server is 1. This is how the server measures the delay. The room and your name are in the address, for example `/play?room=K7RMW2QX&name=Whistler`. The server answers once with `{"type":"welcome","id":2,"key":"..."}`, and then 20 times a second with a `world` message: the tick, the winner of the round, the seconds until the next round, the seconds left or the points that win, all players, shots and items, and the state of the stove. For each player, `inputsUsed` says how many of its messages the server has used. Each shot says which `press` fired it, so the browser can match it with the copy that it already drew. The last message about a shot that hits says who was hit (`hitId`), so that every screen draws it up to the kettle.
+
+A page that adds `&compress=yes` to the address gets the long messages compressed, which makes them about three times smaller. WebSockets can do this by themselves, but the network of Render removes that option.
 
 If you cannot join, the only message is `{"type":"refused","reason":"full"}`, or the reason `not-found`. The browser connects again by itself after 5 seconds without any message. It then adds `&key=...` from its welcome message to the address, and for two minutes the server gives it the same number, name and score back. The key is a secret, so other players never receive it. A hidden page waits until somebody looks at it again.
 

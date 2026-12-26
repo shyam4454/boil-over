@@ -6,8 +6,8 @@ import { WIDTH, HEIGHT } from './movement.js';
 import { colourOf, OUTLINE } from './kettle.js';
 import { Blasts } from './blasts.js';
 import { PanBlocks } from './pan-blocks.js';
-import { ITEM_LOOKS, drawToast, drawIceCube, drawSoap, drawTack, drawGrape } from './items.js';
-import { playPickUp, playBlock, playFreeze, playSlip, playBurst } from './sound.js';
+import { ITEM_LOOKS, drawToast, drawIceCube, drawSoap, drawTack, drawGrape, drawBubble } from './items.js';
+import { playPickUp, playBlock, playFreeze, playSlip, playTrap, playPop, playBurst, playShatter } from './sound.js';
 
 const FULL_CIRCLE = Math.PI * 2;
 const MOST_PARTICLES = 200;   // keeps old phones fast
@@ -34,6 +34,7 @@ const PEA_GREEN = '#7FD06B';
 const GRAPE_VIOLET = '#8E4FC4';
 const ICE_BLUE = '#BDEBFF';
 const SOAP_PINK = '#FFD3E4';
+const BUBBLE_BLUE = '#BFF0FF';
 const TACK_RED = '#E2353A';
 
 // How each weapon stretches the stream: [length, height]. The sizes fit those in Weapon.java.
@@ -114,6 +115,11 @@ export function drawShot(context, shot) {
     context.restore();
     return;
   }
+  if (shot.weapon === 'BUBBLE') {
+    drawBubble(context, 0, 0, 20 + Math.sin(shot.x * 0.05) * 2);
+    context.restore();
+    return;
+  }
   if (shot.weapon === 'SOAP') {
     drawSoap(context, 1.1);
     context.restore();
@@ -180,6 +186,7 @@ function splashColour(shot) {
   if (shot.weapon === 'GRAPES') return GRAPE_VIOLET;
   if (shot.weapon === 'FREEZE') return ICE_BLUE;
   if (shot.weapon === 'SOAP') return SOAP_PINK;
+  if (shot.weapon === 'BUBBLE') return BUBBLE_BLUE;
   if (shot.weapon === 'TACKS') return TACK_RED;
   return colourOf(shot.ownerId);
 }
@@ -296,6 +303,8 @@ export class Effects {
 
     if (player.frozen > 0 && before.frozen === 0) this.addFreeze(x, y);
     if (player.flipped > 0 && before.flipped === 0) this.addSlip(x, y);
+    if (player.bubble > 0 && before.bubble === 0) this.addTrap(x, y);
+    if (player.bubble === 0 && before.bubble > 0) this.addPop(before);
 
     const boiledOver = player.knockedOut && !before.knockedOut;
     if (!boiledOver && player.heat <= before.heat) return;
@@ -320,6 +329,17 @@ export class Effects {
     this.addText('Frozen!', ICE_BLUE, x, y - 50);
     this.addDrops(x, y, 12, 260, ICE_BLUE);
     playFreeze();
+  }
+
+  addTrap(x, y) {
+    this.addText('Trapped!', BUBBLE_BLUE, x, y - 60);
+    playTrap();
+  }
+
+  // kettle is the player just before the bubble burst
+  addPop(kettle) {
+    this.addDrops(kettle.x + WIDTH / 2, kettle.y + HEIGHT / 2, 18, 380, BUBBLE_BLUE);
+    playPop();
   }
 
   addSlip(x, y) {
@@ -364,10 +384,17 @@ export class Effects {
     const x = kettle.x + WIDTH / 2;
     const y = kettle.y + HEIGHT / 2;
     if (this.canShake()) this.blasts.add(kettle, x, y);   // the steam comes after the kettle has swollen
-    else this.addBurst({ x, y, colour: colourOf(kettle.id) });
+    else this.addBurst({ x, y, colour: colourOf(kettle.id), isIce: kettle.frozen > 0 });
   }
 
-  addBurst({ x, y, colour }) {
+  addBurst({ x, y, colour, isIce }) {
+    if (isIce) {
+      this.addSteam(x, y, 8, 160);   // cold mist
+      this.addDrops(x, y, 34, 520, ICE_BLUE);
+      this.addDrops(x, y, 14, 380, '#FFFFFF');
+      if (!this.isSilent) playShatter();
+      return;
+    }
     this.addSteam(x, y, 34, 260);
     this.addDrops(x, y, 24, 560, colour);
     this.addDrops(x, y, 8, 420, '#FFC93C');

@@ -22,7 +22,9 @@ class MovementTest {
                 player = new Player(1);
                 player.x = Double.parseDouble(column[11]);
             }
-            Movement.step(player, Integer.parseInt(column[2]));
+            int buttons = Integer.parseInt(column[2]);
+            if (Boolean.parseBoolean(column[12])) Movement.stepInBubble(player, buttons);
+            else Movement.step(player, buttons);
 
             String place = "round " + column[0] + ", step " + column[1] + ", buttons " + column[2] + ": ";
             assertEquals(Double.parseDouble(column[3]), player.x, place + "x");

@@ -4,6 +4,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,13 +37,13 @@ class Rooms {
      * Creates a room for the person at this address. Returns nothing if there is no space for another room,
      * on the whole server or for this address.
      */
-    synchronized Optional<Room> create(BotLevel botLevel, String creator) {
+    synchronized Optional<Room> create(BotLevel botLevel, GameLength length, String creator) {
         long now = System.nanoTime();
         List<Room> sameCreator = rooms.values().stream().filter(room -> room.creator.equals(creator)).toList();
         if (!hasSpace(sameCreator, limits.maxRoomsPerAddress(), now)) return Optional.empty();
         if (!hasSpace(List.copyOf(rooms.values()), limits.maxRooms(), now)) return Optional.empty();
 
-        Room room = new Room(unusedCode(), creator, limits.maxPlayers(), botLevel, now);
+        Room room = new Room(unusedCode(), creator, limits.maxPlayers(), botLevel, length, now);
         rooms.put(room.code, room);
         log.info("Room {} created. Rooms now: {}", room.code, rooms.size());
         return Optional.of(room);
@@ -57,9 +58,9 @@ class Rooms {
         return true;
     }
 
-    /** Returns null if there is no such room. */
+    /** Returns null if there is no such room. People may type a code by hand, so small letters and spaces are fine. */
     Room find(String code) {
-        return rooms.get(code);
+        return rooms.get(code.strip().toUpperCase(Locale.ROOT));
     }
 
     /** Runs 60 times a second on the game loop thread. */

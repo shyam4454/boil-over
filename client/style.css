@@ -25,13 +25,33 @@ body {
 
 /* The game bar. env() keeps it away from the notch of a phone. */
 header {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;   /* the goal stays in the middle */
   align-items: center;
   gap: 6px 20px;
-  padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  border-bottom: 2px solid var(--panel);
+  white-space: nowrap;
+  padding: 8px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
 }
-h1 { margin: 0 auto 0 0; font-size: 22px; color: var(--yellow); }
+h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.02em; color: var(--yellow); }
+.bar-left { display: flex; align-items: baseline; gap: 16px; min-width: 0; }
+.bar-right { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.bar-right .water { margin-right: 10px; }
+#status { font-size: 14px; }
+#goal {
+  grid-column: 2;
+  margin: 0;
+  padding: 2px 20px;
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 22px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;   /* so that the clock does not wobble */
+}
+#goal.ending { background: #C8402B; }
+#fill.low { background: #FF6A3D; }
+header button { padding: 6px 14px; border-color: #3E7072; font-size: 15px; }
+header #invite { border-color: var(--yellow); color: var(--yellow); }
 #status[data-on="true"] { color: var(--green); }
 .water { display: flex; align-items: center; gap: 10px; }
 #tank { width: 140px; height: 14px; border-radius: 7px; background: #2B5355; overflow: hidden; }
@@ -62,7 +82,7 @@ main { flex: 1; min-height: 0; position: relative; }
 .score-card { margin: 0; list-style: none; font-size: 14px; }
 .score-card li {
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) auto 1.2em;
+  grid-template-columns: 12px minmax(0, 1fr) auto 1.5em;
   align-items: center;
   gap: 8px;
   padding: 3px 8px;
@@ -72,8 +92,8 @@ main { flex: 1; min-height: 0; position: relative; }
 .score-card .me { background: rgb(255 201 60 / 0.2); color: var(--yellow); }
 .score-card .dot { width: 12px; height: 12px; border-radius: 50%; }
 .score-card .player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.score-card .points { display: flex; gap: 3px; }
-.score-card i { width: 7px; height: 7px; border-radius: 50%; background: rgb(255 247 227 / 0.22); }
+.score-card .points { width: 56px; height: 7px; border-radius: 4px; background: rgb(255 247 227 / 0.22); overflow: hidden; }
+.score-card i { display: block; height: 100%; border-radius: 4px; }
 .score-card b { text-align: right; font-variant-numeric: tabular-nums; }
 #banner {
   top: 14%;
@@ -104,7 +124,7 @@ main { flex: 1; min-height: 0; position: relative; }
 }
 #results h2 { margin: 0 0 14px; color: var(--yellow); font-size: 32px; line-height: 1.1; overflow-wrap: anywhere; }
 #results-scores { margin-bottom: 14px; padding: 0; font-size: 16px; }
-#results-scores i { width: 10px; height: 10px; }
+#results-scores .points { width: 80px; height: 9px; }
 #results-scores li:first-child { font-weight: 900; }
 main:has(#results:not([hidden])) #scores { display: none; }   /* the panel has the same list */
 #results button { width: 100%; font-size: 19px; }
@@ -186,7 +206,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .menu-buttons .main-button { grid-column: 1 / -1; min-height: 56px; font-size: 19px; }
 
 .name { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
-#name {
+#name, #length {
   flex: 1;
   min-width: 0;
   min-height: 44px;
@@ -197,7 +217,8 @@ button:disabled { opacity: 0.6; cursor: default; }
   color: var(--cream);
   font: inherit;   /* at least 16 pixels, or an iPhone zooms in */
 }
-#name:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+#length { cursor: pointer; }
+#name:focus-visible, #length:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
 .how-to { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; margin: 0; }
 .how-to dt { color: var(--water); font-size: 14px; }
@@ -213,6 +234,18 @@ kbd {
   text-align: center;
 }
 #menu .rules { font-size: 14px; }
+
+#menu .copyright {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: 12px;
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: rgb(15 46 48 / 0.85);
+  font-size: 14px;
+}
+.copyright a { color: var(--yellow); }
+.copyright a:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
 /* Show the help that fits the device. */
 .touch-help, .turn-phone { display: none; }
@@ -233,11 +266,15 @@ kbd {
     background: linear-gradient(0deg, rgb(15 46 48 / 0.96) 52%, rgb(15 46 48 / 0.7) 62%, transparent 72%);
   }
   .menu-words { margin: 0 auto; }
-  /* The start screen has already shown the name and the keys, so keep the bar small */
-  .help, header h1 { display: none !important; }
-  .water { flex: 1; }
-  #tank { flex: 1; }
-  header { gap: 6px 10px; }
+  /* Below the words, in the middle */
+  #menu { padding-bottom: calc(38px + env(safe-area-inset-bottom)); }
+  #menu .copyright { right: 0; left: 0; bottom: calc(4px + env(safe-area-inset-bottom)); background: none; text-align: center; }
+  /* Three short rows: how you are doing, and the water and the buttons. The start screen has already shown the name. */
+  header h1 { display: none; }
+  header { grid-template-columns: 1fr auto; }
+  .bar-right { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-start; }
+  .bar-right .water { flex: 1 0 100%; margin-right: 0; font-size: 14px; }
+  #tank { flex: 1; width: auto; }
   header button { padding: 6px 10px; font-size: 14px; }
 }
 
@@ -255,9 +292,10 @@ kbd {
 
 /* A phone on its side has little height, so keep the bar on one short line. */
 @media (max-height: 500px) {
-  header { flex-wrap: nowrap; gap: 14px; padding-top: 4px; padding-bottom: 4px; font-size: 14px; white-space: nowrap; }
-  h1 { font-size: 18px; }
-  .help { display: none !important; }
+  header { gap: 12px; padding-top: 4px; padding-bottom: 4px; font-size: 14px; }
+  h1 { display: none; }
+  #goal { padding: 2px 12px; font-size: 17px; }
+  header button { padding: 6px 10px; font-size: 14px; }
   #death { padding: 8px; }
   .score-card { font-size: 12px; }
   .score-card li { padding: 1px 6px; }

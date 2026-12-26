@@ -36,6 +36,9 @@ enum Weapon {
     /** A bar of soap. It lies on the ground until an opponent slips on it. There is only one of it. See Fight. */
     SOAP(420, 14, 600, 1, 0, 1100, Landing.SLIDES, 1, -200),
 
+    /** Traps a kettle in a bubble. It does no harm, but any other shot then boils that kettle over at once. See Fight. */
+    BUBBLE(430, 20, 75, 0, 0, -100, Landing.STOPS, 1, 0),
+
     /** Thumb tacks. The strongest weapon: fast, and each one counts as two hits. You have it only for a short time. */
     TACKS(1100, 9, 40, 4, 300, 0, Landing.STOPS, 1, 0);
 
@@ -57,9 +60,13 @@ enum Weapon {
     /** One shot for each number. The number is its first speed, up (less than 0) or down. */
     final double[] startSpeedsY;
 
-    /** One item gives one shot, not some seconds of shooting. */
-    boolean isSingleUse() {
-        return this == FREEZE || this == SOAP;
+    /** How many shots one item gives, or 0 if only the time counts. */
+    int shotsInItem() {
+        return switch (this) {
+            case FREEZE, SOAP -> 1;
+            case BUBBLE -> 2;
+            default -> 0;
+        };
     }
 
     Weapon(

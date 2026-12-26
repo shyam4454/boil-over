@@ -7,6 +7,13 @@ export const GRAVITY = 1500;
 export const SPEED = 340;    // top speed sideways
 export const TANK = 5;       // seconds of flying with a full tank
 
+// Inside a bubble there is no gravity, and you can only steer it slowly
+const BUBBLE_PUSH = 700;
+const BUBBLE_SLOWDOWN = 0.93;
+const BUBBLE_RISE = 380;
+const BUBBLE_BRAKE = 4;
+const BUBBLE_CEILING = 60;   // a little below the real one, so that the whole bubble is visible
+
 export const DT = 1 / 60;    // one step is one sixtieth of a second
 export const WIDTH = 48;     // size of a kettle
 export const HEIGHT = 48;
@@ -55,6 +62,56 @@ export function isAtTap(p, tap) {
   return Math.abs(p.x + WIDTH / 2 - tap - 60) < 62 && p.y > GROUND - HEIGHT - 70;
 }
 
+function moveSideways(p) {
+  p.x += p.vx * DT;
+  if (p.x < 0) { p.x = 0; p.vx = 0; }
+  if (p.x > WORLD_WIDTH - WIDTH) { p.x = WORLD_WIDTH - WIDTH; p.vx = 0; }
+  for (const r of PLATFORMS) {
+    if (r.solid && touches(p, r)) {
+      if (p.vx > 0) p.x = r.x - WIDTH;
+      else if (p.vx < 0) p.x = r.x + r.w;
+      p.vx = 0;
+    }
+  }
+}
+
+function moveVertically(p, buttons) {
+  const feetBefore = p.y + HEIGHT;
+  p.y += p.vy * DT;
+  p.onGround = false;
+  for (const r of PLATFORMS) {
+    if (!touches(p, r)) continue;
+    if (!r.solid) {
+      // A shelf holds you only when you come from above and are not pressing down
+      if (p.vy >= 0 && feetBefore <= r.y + 0.01 && !(buttons & DOWN)) {
+        p.y = r.y - HEIGHT; p.vy = 0; p.onGround = true;
+      }
+    } else if (p.vy > 0) {
+      p.y = r.y - HEIGHT; p.vy = 0; p.onGround = true;
+    } else if (p.vy < 0) {
+      p.y = r.y + r.h; p.vy = 0;
+    }
+  }
+  if (p.y < 0) { p.y = 0; p.vy = 0; }
+}
+
+// One step for a player who is trapped in a bubble. It floats up and waits at the ceiling.
+export function stepInBubble(p, buttons) {
+  let accel = 0;
+  if (buttons & LEFT) accel -= BUBBLE_PUSH;
+  if (buttons & RIGHT) accel += BUBBLE_PUSH;
+  p.vx = (p.vx + accel * DT) * BUBBLE_SLOWDOWN;
+  let wantedVy = (BUBBLE_CEILING - p.y) * BUBBLE_BRAKE;   // slower and slower near the ceiling
+  if (wantedVy < -BUBBLE_RISE) wantedVy = -BUBBLE_RISE;
+  p.vy += (wantedVy - p.vy) * 0.1;
+
+  moveSideways(p);
+  moveVertically(p, buttons);
+
+  p.shotFired = false;
+  if (p.reload > 0) p.reload -= 1;
+}
+
 // Moves one player by one step.
 export function step(p, buttons) {
   // 1. Sideways speed
@@ -81,35 +138,10 @@ export function step(p, buttons) {
   if (p.vy < -480) p.vy = -480;
 
   // 3. Move sideways, and stop at the walls and solid things
-  p.x += p.vx * DT;
-  if (p.x < 0) { p.x = 0; p.vx = 0; }
-  if (p.x > WORLD_WIDTH - WIDTH) { p.x = WORLD_WIDTH - WIDTH; p.vx = 0; }
-  for (const r of PLATFORMS) {
-    if (r.solid && touches(p, r)) {
-      if (p.vx > 0) p.x = r.x - WIDTH;
-      else if (p.vx < 0) p.x = r.x + r.w;
-      p.vx = 0;
-    }
-  }
+  moveSideways(p);
 
   // 4. Move up or down, and land on things
-  const feetBefore = p.y + HEIGHT;
-  p.y += p.vy * DT;
-  p.onGround = false;
-  for (const r of PLATFORMS) {
-    if (!touches(p, r)) continue;
-    if (!r.solid) {
-      // A shelf holds you only when you come from above and are not pressing down
-      if (p.vy >= 0 && feetBefore <= r.y + 0.01 && !(buttons & DOWN)) {
-        p.y = r.y - HEIGHT; p.vy = 0; p.onGround = true;
-      }
-    } else if (p.vy > 0) {
-      p.y = r.y - HEIGHT; p.vy = 0; p.onGround = true;
-    } else if (p.vy < 0) {
-      p.y = r.y + r.h; p.vy = 0;
-    }
-  }
-  if (p.y < 0) { p.y = 0; p.vy = 0; }
+  moveVertically(p, buttons);
 
   // 5. Refill water: quickly at a tap, slowly on the ground
   if (!flying) {

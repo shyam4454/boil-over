@@ -11,6 +11,9 @@ const SPEED_AFTER_BOUNCE = 0.85;      // these two are the same as in Shot.java
 const SPEED_AFTER_SLIDING = 0.92;
 const LARGEST_PRESS_DIFFERENCE = 10;  // half a reload, so two different shots are never mixed up
 const TICKS_REMEMBERED = 300;         // longer than any shot flies, also on a slow connection
+const BODY_MARGIN = 4;                // these three are the same as in Shot.java
+const BUBBLE_RADIUS = 44;
+const BUBBLE_MIDDLE_ABOVE = 4;
 const PASSED_DISTANCE = 60;           // then the server's shot has clearly missed what ours hit
 
 function isInside(x, y, platform) {
@@ -45,12 +48,29 @@ function hasReachedItsEnd(shot) {
     || PLATFORMS.some(platform => platform.solid && isInside(shot.x, shot.y, platform));
 }
 
-function touchesKettle(shot, player) {
-  const { radius, landing } = WEAPONS[shot.weapon];
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+// The same calculations as touches() in Shot.java
+function touches(shot, player) {
+  const { radius } = WEAPONS[shot.weapon];
+  if (player.bubble > 0) {
+    const middleX = player.x + WIDTH / 2;
+    const middleY = player.y + HEIGHT / 2 - BUBBLE_MIDDLE_ABOVE;
+    return Math.hypot(shot.x - middleX, shot.y - middleY) < radius + BUBBLE_RADIUS;
+  }
+  const nearestX = clamp(shot.x, player.x + BODY_MARGIN, player.x + WIDTH - BODY_MARGIN);
+  const nearestY = clamp(shot.y, player.y + BODY_MARGIN, player.y + HEIGHT);
+  return Math.hypot(shot.x - nearestX, shot.y - nearestY) < radius;
+}
+
+function hitsKettle(shot, player) {
+  if (player.knockedOut || player.safe) return false;
+  if (player.bubble > 0 && shot.weapon === 'BUBBLE') return false;   // one bubble is enough
   // Soap waits for a long time, so a wrong guess would hide it for a long time. Only the server decides.
-  return landing !== 'SLIDES' && !player.knockedOut && !player.safe
-    && shot.x + radius > player.x && shot.x - radius < player.x + WIDTH
-    && shot.y + radius > player.y && shot.y - radius < player.y + HEIGHT;
+  if (WEAPONS[shot.weapon].landing === 'SLIDES') return false;
+  return touches(shot, player);
 }
 
 function isSamePress(own, fromServer) {
@@ -74,16 +94,18 @@ export class OwnShots {
   // Call this after each of your steps. press is the number of that step.
   // others are the kettles as you see them now.
   step(me, press, others) {
-    if (me.knockedOut || me.frozen > 0 || me.flipped > 0) this.burst = null;
+    if (me.knockedOut || me.frozen > 0 || me.flipped > 0 || me.bubble > 0) this.burst = null;
     else if (me.shotFired) this.startShooting(me, press);
     else this.continueBurst(me);
 
     for (const shot of this.list) {
       shot.age++;
+      shot.isAtItsEnd = false;
       if (shot.hasEnded) continue;
       moveShot(shot);
-      shot.hasHitKettle = others.some(player => touchesKettle(shot, player));
+      shot.hasHitKettle = others.some(player => hitsKettle(shot, player));
       shot.hasEnded = shot.hasHitKettle || hasReachedItsEnd(shot);
+      shot.isAtItsEnd = shot.hasEnded;   // draw it once more, so that you see it touch
     }
     this.list = this.list.filter(shot => shot.age < TICKS_REMEMBERED);
   }
@@ -111,7 +133,7 @@ export class OwnShots {
         id: `own-${press}-${part}`, press, part, weapon, ownerId: me.id, direction: me.facing, speed: WEAPONS[weapon].speed, vy, age: 0,
         x: me.x + WIDTH / 2 + me.facing * WIDTH / 2,
         y: me.y + HEIGHT / 2,
-        hasEnded: false, hasHitKettle: false, wasSeenOnServer: false,
+        hasEnded: false, isAtItsEnd: false, hasHitKettle: false, wasSeenOnServer: false,
       });
     }
   }
@@ -129,7 +151,7 @@ export class OwnShots {
       if (own.wasSeenOnServer && !isOnServer) own.hasEnded = true;   // it hit something that ours missed
       own.wasSeenOnServer ||= isOnServer;
     }
-    return [...visible, ...this.list.filter(own => !own.hasEnded)];
+    return [...visible, ...this.list.filter(own => !own.hasEnded || own.isAtItsEnd)];
   }
 
   replaces(serverShot) {

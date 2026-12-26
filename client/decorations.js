@@ -129,27 +129,48 @@ function drawKettlePortrait(context) {
   }
 }
 
-function drawCat(context) {
-  fillShape(context, [[20, 28], [22, 8], [34, 18], [42, 18], [54, 8], [56, 28]], 0, 0, OUTLINE);
-  fillCircle(context, 38, 32, 18, OUTLINE);
-  for (const x of [31, 45]) fillCircle(context, x, 30, 4, YELLOW);
-  fillCircle(context, 38, 38, 2.5, RED);
+// Mikki, the owner's Rottweiler: black, with a brown muzzle, cheeks and eyebrows
+function drawMikki(context) {
+  const black = '#1E1A1B';
+  const brown = '#B9692E';
+  fillShape(context, [[14, 56], [20, 44], [52, 44], [58, 56]], 0, 0, black);   // the chest
+  for (const x of [28, 44]) fillCircle(context, x, 51, 4, brown);
+  for (const side of [-1, 1]) {   // the ears hang down
+    fillShape(context, [[side * 10, -17], [side * 21, -14], [side * 23, 3], [side * 16, 0]], 36, 24, black);
+  }
+  fillCircle(context, 36, 24, 18, black);
+
+  for (const side of [-1, 1]) {
+    fillCircle(context, 36 + side * 10, 31, 5.5, brown);
+    fillCircle(context, 36 + side * 7, 15, 2.6, brown);
+    fillCircle(context, 36 + side * 7, 21, 3, '#FFFFFF');
+    fillCircle(context, 36 + side * 7, 21.5, 2, '#3A2110');
+  }
+  fillCircle(context, 36, 33, 8.5, brown);
+  drawBox(context, { x: 33, y: 38, width: 6, height: 8, radius: 3, fill: '#F0788C' });   // the tongue
+  drawLine(context, [[30, 37], [36, 39], [42, 37]], black, 1.8);
+  drawBox(context, { x: 31, y: 26.5, width: 10, height: 6.5, radius: 3, fill: black });   // the nose
+  fillCircle(context, 34, 28.5, 1.1, '#FFFFFF');
 }
 
 // tilt is in radians
 const PHOTOS = [
   { x: 1418, y: 366, tilt: -0.06, sky: '#BFE3F2', pin: RED, drawPicture: drawMountains },
   { x: 1509, y: 362, tilt: 0.03, sky: '#F6D98B', pin: '#7CC8EE', drawPicture: drawKettlePortrait },
-  { x: 1600, y: 368, tilt: 0.07, sky: '#CDE7B8', pin: YELLOW, drawPicture: drawCat },
+  { x: 1600, y: 368, tilt: 0.07, sky: '#CDE7B8', pin: YELLOW, drawPicture: drawMikki, caption: 'Mikki' },
 ];
 
-function drawPhoto(context, { x, y, tilt, sky, pin, drawPicture }) {
+function drawPhoto(context, { x, y, tilt, sky, pin, drawPicture, caption = '' }) {
   context.save();
   context.translate(x, y);
   context.rotate(tilt);
   drawBox(context, { x: -6, y: -8, width: PHOTO_WIDTH + 12, height: PHOTO_HEIGHT + 24, radius: 3, fill: '#FFF7E3', outline: OUTLINE, lineWidth: 3 });
   drawBox(context, { x: 0, y: 0, width: PHOTO_WIDTH, height: PHOTO_HEIGHT, fill: sky });
   drawPicture(context);
+  context.fillStyle = OUTLINE;
+  context.textAlign = 'center';
+  context.font = '800 13px system-ui, sans-serif';
+  context.fillText(caption, PHOTO_WIDTH / 2, PHOTO_HEIGHT + 12);
   fillCircle(context, PHOTO_WIDTH / 2 + 2, -4, 6, OUTLINE);   // the tack that holds it
   fillCircle(context, PHOTO_WIDTH / 2, -6, 6, pin);
   context.restore();

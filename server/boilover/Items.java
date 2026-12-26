@@ -94,7 +94,7 @@ final class Items {
         }
         for (SpecialItem special : specialItems) bringBack(special);
         for (Player player : players) {
-            if (player.isKnockedOut()) continue;
+            if (player.isKnockedOut() || player.isInBubble()) continue;
             items.removeIf(item -> tryToTake(item, player));
             for (SpecialItem special : specialItems) takeSpecial(special, player);
         }
@@ -156,6 +156,7 @@ final class Items {
             case PAN -> player.panBlocks = PAN_BLOCKS;
             default -> {
                 player.weapon = item.kind().weapon;
+                player.weaponShots = player.weapon.shotsInItem();
                 player.weaponTicks = item.kind() == Item.Kind.TACKS ? TACKS_TICKS : WEAPON_TICKS;
             }
         }

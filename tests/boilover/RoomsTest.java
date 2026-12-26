@@ -2,6 +2,7 @@ package boilover;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -44,7 +45,13 @@ class RoomsTest {
         assertNotNull(rooms.find(played.code));
     }
 
+    @Test
+    void aCodeTypedByHandStillWorks() {
+        Room room = create("first").orElseThrow();
+        assertSame(room, rooms.find(" " + room.code.toLowerCase() + " "));
+    }
+
     private Optional<Room> create(String address) {
-        return rooms.create(BotLevel.NONE, address);
+        return rooms.create(BotLevel.NONE, GameLength.POINTS_10, address);
     }
 }

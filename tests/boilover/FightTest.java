@@ -12,7 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class FightTest {
-    private final Fight fight = new Fight(new Random(7));
+    private final Fight fight = new Fight(new Random(7), GameLength.POINTS_10);
     private final Player shooter = new Player(1);
     private final Player target = new Player(2);
     private final List<Player> players = List.of(shooter, target);
@@ -25,6 +25,12 @@ class FightTest {
         target.safeTicks = 0;
         shooter.x = 400;
         target.x = 600;
+    }
+
+    /** Puts a kettle somewhere as if it had been standing there for a while. */
+    private static void place(Player player, double x) {
+        player.x = x;
+        for (int i = 0; i <= Player.PLACES_REMEMBERED; i++) player.rememberPlace();
     }
 
     private void shootAndWait() {
@@ -124,7 +130,7 @@ class FightTest {
         int heatFromFarAway = target.heat;
         target.heat = 0;
         target.vx = 0;
-        target.x = 480;
+        place(target, 480);
         shootAndWait();
         assertTrue(target.heat > heatFromFarAway, target.heat + " and " + heatFromFarAway);
         assertFalse(target.isKnockedOut());   // one bunch is never enough
@@ -166,7 +172,7 @@ class FightTest {
         fight.step(players);
         assertEquals(0, shooter.flippedTicks);       // your own soap does nothing to you
 
-        target.x = soap.x - Player.WIDTH / 2;
+        place(target, soap.x - Player.WIDTH / 2);
         target.panBlocks = 1;
         target.facing = -1;                          // a pan does not help against something on the ground
         fight.step(players);
@@ -177,6 +183,132 @@ class FightTest {
         target.buttons = Movement.SHOOT;
         target.move();
         assertFalse(target.shotFired);
+    }
+
+    private void trapTarget() {
+        shooter.weapon = Weapon.BUBBLE;
+        shooter.weaponShots = Weapon.BUBBLE.shotsInItem();
+        shooter.weaponTicks = 1000;
+        shootAndWait();
+        assertTrue(target.isInBubble());
+    }
+
+    @Test
+    void aBubbleLiftsAKettleToTheCeilingAndThenLetsItFall() {
+        trapTarget();
+        assertEquals(0, target.heat);
+        assertEquals(Weapon.BUBBLE, shooter.weapon);   // there is one more
+        target.buttons = Movement.FLY | Movement.SHOOT;
+        while (target.isInBubble()) {
+            target.move();
+            assertFalse(target.shotFired);
+        }
+        assertTrue(target.y > 40 && target.y < 90, "y is " + target.y);   // near the ceiling, but all of it visible
+        target.buttons = 0;
+        for (int i = 0; i < 120; i++) target.move();
+        assertTrue(target.onGround);
+    }
+
+    @Test
+    void theSecondBubbleIsTheLastOne() {
+        trapTarget();
+        shootAndWait();
+        assertEquals(Weapon.DROP, shooter.weapon);
+    }
+
+    @Test
+    void oneShotBoilsATrappedKettleOverEvenWithAPan() {
+        trapTarget();
+        target.panBlocks = 4;
+        target.facing = -1;
+        shooter.weapon = Weapon.PEAS;   // the weakest one
+        shootAndWait();
+        assertTrue(target.isKnockedOut());
+        assertEquals(1, shooter.score);
+    }
+
+    /** One drop, while the target stands still on the shooter's screen but has just moved away on the server. */
+    private int heatAfterTheTargetMovesAway(int pingMillis) {
+        shooter.pingMillis = pingMillis;
+        place(target, 460);
+        shooter.shotFired = true;
+        target.x = 900;
+        for (int i = 0; i < 8; i++) {
+            fight.step(players);
+            shooter.shotFired = false;
+        }
+        return target.heat;
+    }
+
+    @Test
+    void aShotHitsWhatTheShooterSawOnTheScreen() {
+        assertEquals(Fight.HEAT_PER_HIT, heatAfterTheTargetMovesAway(100));
+        Shot shot = fight.endedShots().getFirst();
+        assertEquals(target.id, shot.hitId());
+        assertEquals(440, shot.targetMovedX(), 0.001);
+    }
+
+    @Test
+    void aVeryBadConnectionDoesNotHitThePlaceOfLongAgo() {
+        shooter.pingMillis = 5000;
+        assertEquals(Player.PLACES_REMEMBERED, shooter.screenDelay());
+        assertEquals(0, new Player(9, true, "Bot").screenDelay());
+    }
+
+    @Test
+    void aShotThatOnlyPassesTheCornerMisses() {
+        place(target, 600);
+        target.y = 300;
+        for (int i = 0; i <= Player.PLACES_REMEMBERED; i++) target.rememberPlace();
+        Shot shot = new Shot(1, shooter, Weapon.HEAVY, 0);
+        double bodyLeft = 604;
+        double bodyTop = 304;
+        shot.x = bodyLeft - 20;   // the square around the shot touches, but the round shot does not
+        shot.y = bodyTop - 20;
+        assertFalse(shot.touches(target));
+        shot.x = bodyLeft - 15;
+        shot.y = bodyTop - 15;
+        assertTrue(shot.touches(target));
+    }
+
+    private void play(Fight timed, List<Player> everyone, int ticks) {
+        for (int i = 0; i < ticks; i++) timed.step(everyone);
+    }
+
+    @Test
+    void theBestScoreWinsWhenTheTimeIsUp() {
+        Fight timed = new Fight(new Random(7), GameLength.MINUTES_3);
+        target.score = 30;   // points alone do not end a round with a clock
+        play(timed, players, GameLength.MINUTES_3.ticks - 1);
+        assertNull(timed.winner());
+        assertEquals(1, timed.secondsLeft());
+        timed.step(players);
+        assertSame(target, timed.winner());
+
+        play(timed, players, Fight.LONGEST_PAUSE_TICKS);
+        assertNull(timed.winner());
+        assertEquals(180, timed.secondsLeft());   // the next round has all of its time again
+    }
+
+    @Test
+    void afterATieTheNextPointWins() {
+        Fight timed = new Fight(new Random(7), GameLength.MINUTES_3);
+        shooter.score = 4;
+        target.score = 4;
+        play(timed, players, GameLength.MINUTES_3.ticks + 100);
+        assertNull(timed.winner());
+        assertEquals(0, timed.secondsLeft());
+        shooter.score = 5;
+        timed.step(players);
+        assertSame(shooter, timed.winner());
+    }
+
+    @Test
+    void theClockWaitsWhileSomebodyIsAlone() {
+        Fight timed = new Fight(new Random(7), GameLength.MINUTES_3);
+        play(timed, List.of(shooter), GameLength.MINUTES_3.ticks + 100);
+        assertNull(timed.winner());
+        assertEquals(180, timed.secondsLeft());
     }
 
     @Test
@@ -253,7 +385,7 @@ class FightTest {
     }
 
     private void winTheRound() {
-        shooter.score = Fight.POINTS_TO_WIN - 1;
+        shooter.score = GameLength.POINTS_10.points - 1;
         target.heat = Fight.HEAT_TO_BOIL_OVER - 1;
         shootAndWait();
         assertSame(shooter, fight.winner());

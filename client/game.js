@@ -8,7 +8,7 @@ import { drawItems } from './items.js';
 import { drawStove } from './stove.js';
 import { drawClockHands } from './clock.js';
 import { demoWorld } from './demo.js';
-import { showScores, showBanner } from './scene.js';
+import { showScores, showGoal, showBanner } from './scene.js';
 import { showResults, replayBit } from './results.js';
 import { OwnShots } from './own-shots.js';
 import { drawTapWater } from './tap-water.js';
@@ -40,24 +40,27 @@ const THUMB_SIDEWAYS = 14;
 const THUMB_UP = 16;
 const THUMB_DOWN = 34;
 
+const LEFT_MOUSE_BUTTON = 0;
+
 const heldKeys = new Set();
 let thumb = null;         // the finger on the left side, which flies the kettle, or null
-let shootPointer = null;  // the id of the finger or mouse that shoots, or null
+const shootPointers = new Set();   // the ids of the fingers or mouse that shoot
 
 function releaseControls() {
   heldKeys.clear();
   thumb = null;
-  shootPointer = null;
+  shootPointers.clear();
   // A hidden page stops drawing, so the loop may not run again. Without this step, the server
   // would never hear that we let go, and the kettle would keep flying.
   if (net.online) runStep();
 }
 
 function startPointer(event) {
+  if (event.button !== LEFT_MOUSE_BUTTON) return;   // a finger is always 0 too
   const box = canvas.getBoundingClientRect();
   const isRightSide = event.clientX - box.left > box.width / 2;
   if (event.pointerType === 'mouse' || isRightSide) {
-    shootPointer = event.pointerId;
+    shootPointers.add(event.pointerId);
     return;
   }
   if (thumb) return;
@@ -78,11 +81,12 @@ function moveThumb(event) {
 
 function endPointer(event) {
   if (thumb?.id === event.pointerId) thumb = null;
-  if (shootPointer === event.pointerId) shootPointer = null;
+  shootPointers.delete(event.pointerId);
 }
 
 addEventListener('keydown', event => {
   if (!BUTTON_FOR_KEY[event.code] || isMenuOpen()) return;   // in the menu, W is a letter of your name
+  if (event.ctrlKey || event.altKey || event.metaKey) return;   // Ctrl+F and others belong to the browser
   if (event.target instanceof HTMLButtonElement) return;   // Space must press the button, not fly
   heldKeys.add(event.code);
   event.preventDefault();   // stops Space and the arrow keys from scrolling the page
@@ -108,7 +112,7 @@ function readButtons() {
     if (movedY < -THUMB_UP) buttons |= FLY;
     if (movedY > THUMB_DOWN) buttons |= DOWN;
   }
-  if (shootPointer !== null) buttons |= SHOOT;
+  if (shootPointers.size > 0) buttons |= SHOOT;
   return buttons;
 }
 
@@ -117,11 +121,13 @@ function readButtons() {
 const NAME_COLOUR = '#FFF7E3';
 const MY_NAME_COLOUR = '#FFC93C';   // so that you find yourself quickly
 const WIDEST_BACKGROUND = 8000;     // pixels. Phones and tablets refuse a much larger picture.
+const RESIZE_PAUSE = 200;           // milliseconds
 const CAMERA_FOLLOW = 0.12;   // the part of the remaining distance that the camera moves each frame
 
 let scale = 1;           // screen pixels for one unit in the world
 let background = null;   // the kitchen, drawn once and then copied, which is much faster
 let cameraX = 0;
+let backgroundTimer = null;
 
 function resize() {
   const box = canvas.getBoundingClientRect();
@@ -131,6 +137,14 @@ function resize() {
   canvas.height = Math.round(box.height * pixelRatio);
   scale = canvas.height / WORLD_HEIGHT;
 
+  // The size changes many times while a phone hides its address bar. The old picture still fits,
+  // only a little less sharp, so wait for the end before we draw the whole kitchen again.
+  clearTimeout(backgroundTimer);
+  if (background) backgroundTimer = setTimeout(makeBackground, RESIZE_PAUSE);
+  else makeBackground();
+}
+
+function makeBackground() {
   background = document.createElement('canvas');
   const backgroundScale = Math.min(scale, WIDEST_BACKGROUND / WORLD_WIDTH);
   background.width = Math.round(WORLD_WIDTH * backgroundScale);
@@ -153,7 +167,13 @@ function drawBackground() {
   const offsetY = Math.round(shake.y * scale);
   context.setTransform(1, 0, 0, 1, 0, 0);   // the background is already in screen pixels
   context.clearRect(0, 0, canvas.width, canvas.height);   // a shake leaves a thin strip empty
-  context.drawImage(background, offsetX, offsetY, WORLD_WIDTH * scale, WORLD_HEIGHT * scale);
+  // Copy only the part that is on the screen. The whole kitchen is several times wider.
+  const ratio = background.height / (WORLD_HEIGHT * scale);   // background pixels for one screen pixel
+  context.drawImage(
+    background,
+    -offsetX * ratio, -offsetY * ratio, canvas.width * ratio, canvas.height * ratio,
+    0, 0, canvas.width, canvas.height,
+  );
   context.setTransform(scale, 0, 0, scale, offsetX, offsetY);
   drawClockHands(context);
 }
@@ -201,8 +221,11 @@ function statusMessage(playerCount) {
   }
 }
 
+const LOW_WATER = 25;   // percent
+
 function drawHeader(players, me) {
   waterBar.style.transform = `scaleX(${me.water / 100})`;
+  waterBar.classList.toggle('low', me.water < LOW_WATER);
   statusText.textContent = statusMessage(players.length);
   statusText.dataset.on = net.online;
 }
@@ -232,13 +255,23 @@ function runStep() {
   flyOwnShots();
 }
 
+// What a hit does to you is shown at the same late moment as the shot that hit you.
+// Otherwise you would lose heat before the shot reaches you.
+const SHOWN_LATE = ['heat', 'knockedOut', 'knockedOutBy', 'frozen', 'flipped', 'bubble', 'pan'];
+
+function showHitsLate(me, world) {
+  const lateMe = world.players.find(player => player.id === me.id);
+  if (!lateMe) return;
+  for (const key of SHOWN_LATE) me[key] = lateMe[key];
+}
+
 function flyOwnShots() {
-  const world = net.online ? snapshots.world() : NO_WORLD;
+  const me = { ...prediction.player, id: net.myId ?? 0 };
+  const world = net.online ? snapshots.world(me) : NO_WORLD;
   if (world.winnerId !== 0) {   // nobody can shoot between two rounds
     ownShots.clear();
     return;
   }
-  const me = { ...prediction.player, id: net.myId ?? 0 };
   ownShots.step(me, prediction.inputsSent, world.players.filter(player => player.id !== me.id));
 }
 
@@ -278,7 +311,8 @@ function playFrame(elapsed) {
   snapshots.advance(elapsed);
 
   const me = { ...prediction.drawnPlayer(), id: net.myId ?? 0, name: myName };
-  const world = net.online ? snapshots.world() : NO_WORLD;
+  const world = net.online ? snapshots.world(me) : NO_WORLD;
+  showHitsLate(me, world);
   const others = world.players.filter(player => player.id !== me.id);
   const players = [...others, me];   // you are last, so that you are drawn in front
   moveCamera(me);
@@ -295,7 +329,8 @@ function playFrame(elapsed) {
   drawTapWater(context, players, seconds);
   drawArrows(context, others, { x: cameraX, width: canvas.width / scale });
   drawHeader(players, me);
-  showScores(players, me.id);
+  showScores(players, world.pointsToWin, me.id);
+  showGoal(world, world.players.length);
   showBanner(players, me);
   showResults(players, world, me.id);
   showDeathReplay(background, seconds, { isKnockedOut: me.knockedOut, isRoundOver: world.winnerId !== 0 });

@@ -15,6 +15,7 @@ record Item(long id, Kind kind, double x, double y) {
         GRAPES(Weapon.GRAPES),
         TOAST(Weapon.TOAST),
         SOAP(Weapon.SOAP),
+        BUBBLE(Weapon.BUBBLE),
         /** Only in the fridge. See Items. */
         FREEZE(Weapon.FREEZE),
         /** Only in front of the pictures. See Items. */
