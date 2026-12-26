@@ -17,12 +17,13 @@ The kitchen has three areas and is wider than the screen, so arrows point to the
 | Bouncy shot | Falls and bounces off shelves |
 | Steam jet | Thin, very fast and long |
 | Pea shooter | Three quick peas, each counts as half a hit |
-| Toast launcher | Two slices that fly over things and come down |
-| Pan | Sends four shots from the front back. It does not protect your back |
+| Toast launcher | Pops out of the toaster. Two slices that fly over things and come down |
+| Ice cube | Always in the fridge. Your next shot freezes a kettle for 2 seconds, so it cannot move or shoot |
+| Pan | Found on the pan rails. Sends four shots from the front back. It does not protect your back |
 
 A weapon from an item lasts 8 seconds.
 
-When another player boils you over, you see the last moment on both screens side by side. Each screen is a little behind the server, by a different time, and this shows why a hit can look unfair. The server measures each delay with a WebSocket ping.
+When another player boils you over, you see the last moment on that player's screen. Every screen is a little behind the server, and this shows why a hit can look unfair. The server measures each delay with a question in its messages that the browser repeats. A WebSocket ping would be simpler, but the proxy at Render does not pass it on.
 
 ## Run it
 
@@ -58,7 +59,11 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 | `client/net.js` | Messages, and connecting again after a problem |
 | `client/prediction.js`, `client/snapshots.js` | Hide internet delay |
 | `client/kettle.js`, `client/effects.js`, `client/arrows.js` | Draw the kettles, the shots and steam, and the arrows |
-| `client/death-replay.js` | Shows the last moment before you boiled over, on both screens |
+| `client/score-card.js` | Fills the score list during play and after a round |
+| `client/blasts.js` | Draws the explosion when a kettle boils over |
+| `client/own-shots.js`, `client/weapons.js` | Fly your own shots at once, before the server answers |
+| `client/tap-water.js` | Draws the water while a kettle fills up |
+| `client/death-replay.js` | Shows the last moment before you boiled over, as the shooter saw it |
 | `client/items.js`, `client/stove.js` | Draw the items and the hot hobs |
 | `client/kitchen.js`, `client/decorations.js`, `client/draw.js` | Draw the background once |
 | `client/menu.js`, `client/name.js`, `client/demo.js` | Start screen, your name, and the small fight behind it |
@@ -81,7 +86,7 @@ Browser to server, 60 times a second: the numbers of the held buttons, added tog
 | --- | --- | --- | --- | --- | --- | --- |
 | Number | 1 | 2 | 4 | 8 | 16 | 32 |
 
-So flying right is `6`. The room and your name are in the address, for example `/play?room=K7RMW2QX&name=Whistler`. The server answers once with `{"type":"welcome","id":2}`, and then 20 times a second with a `world` message: the tick, the winner of the round, the seconds until the next round, all players, shots and items, and the state of the stove. For each player, `inputsUsed` says how many of its messages the server has used.
+So flying right is `6`. The browser also adds `64` while the question of the server is 1. This is how the server measures the delay. The room and your name are in the address, for example `/play?room=K7RMW2QX&name=Whistler`. The server answers once with `{"type":"welcome","id":2}`, and then 20 times a second with a `world` message: the tick, the winner of the round, the seconds until the next round, all players, shots and items, and the state of the stove. For each player, `inputsUsed` says how many of its messages the server has used. Each shot says which `press` fired it, so the browser can match it with the copy that it already drew.
 
 If you cannot join, the only message is `{"type":"refused","reason":"full"}`, or the reason `not-found`. The browser connects again by itself after 5 seconds without any message.
 

@@ -7,6 +7,8 @@ final class Shot {
     final long id;
     Player owner;     // changes when a pan sends the shot back
     final Weapon weapon;
+    final long press;   // the browser uses these two to find its own copy of this shot
+    final int part;     // 0 for the first shot of the press
     int direction;
     double x;
     double y;
@@ -17,6 +19,8 @@ final class Shot {
         this.id = id;
         this.owner = owner;
         this.weapon = weapon;
+        this.press = owner.firedByPress;
+        this.part = owner.shotsOfPress++;
         this.direction = owner.facing;
         this.x = owner.centreX() + direction * Player.WIDTH / 2;
         this.y = owner.centreY();

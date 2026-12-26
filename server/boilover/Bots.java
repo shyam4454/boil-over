@@ -2,7 +2,7 @@ package boilover;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
+import java.util.random.RandomGenerator;
 
 /** The bots of one room. They fill the empty places, and leave when more people join. */
 final class Bots {
@@ -10,14 +10,19 @@ final class Bots {
     static final int PLAYERS_WITH_BOTS = 5;
 
     /** People have ids from 1. Starting high keeps the two groups apart, and gives bots their own colours. */
-    private static final int FIRST_BOT_ID = 100;
+    /**
+     * The id also chooses one of six colours in client/kettle.js. People count up from 1 and bots count down
+     * from here, so that a person and a bot do not get the same colour.
+     */
+    private static final int FIRST_BOT_ID = 102;
 
     private final BotLevel level;
     private final List<Bot> bots = new ArrayList<>();
-    private final Random random = new Random();
+    private final RandomGenerator random;
 
-    Bots(BotLevel level) {
+    Bots(BotLevel level, RandomGenerator random) {
         this.level = level;
+        this.random = random;
     }
 
     /** Lets every bot choose its buttons, and returns their players. */
@@ -35,7 +40,7 @@ final class Bots {
     }
 
     private void addBot() {
-        Player player = new Player(FIRST_BOT_ID + bots.size(), true, "Bot " + (bots.size() + 1));
+        Player player = new Player(FIRST_BOT_ID - bots.size(), true, "Bot " + (bots.size() + 1));
         bots.add(new Bot(player, level, random));
     }
 }

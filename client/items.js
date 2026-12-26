@@ -18,6 +18,7 @@ export const ITEM_LOOKS = {
   PEAS: { colour: '#7FD06B', text: 'Pea shooter' },
   TOAST: { colour: '#F0D9A8', text: 'Toast launcher' },
   PAN: { colour: '#A9C3C7', text: 'Pan: face the shots' },
+  FREEZE: { colour: '#BDEBFF', text: 'Ice cube: freeze somebody' },
 };
 
 function drawDrop(context, x, y, scale, colour) {
@@ -100,6 +101,24 @@ function drawSmallPan(context) {
   context.fill();
 }
 
+// Also the picture of a flying ice cube. size is half of its width.
+export function drawIceCube(context, size) {
+  context.lineJoin = 'round';
+  context.fillStyle = 'rgba(189,235,255,0.95)';
+  context.strokeStyle = '#2F7FB5';
+  context.lineWidth = 3;
+  context.beginPath();
+  context.roundRect(-size, -size, size * 2, size * 2, size * 0.3);
+  context.fill();
+  context.stroke();
+  context.strokeStyle = '#FFFFFF';
+  context.beginPath();
+  context.moveTo(-size * 0.5, size * 0.1);
+  context.lineTo(-size * 0.5, -size * 0.5);
+  context.lineTo(size * 0.2, -size * 0.5);
+  context.stroke();
+}
+
 function drawPicture(context, kind) {
   if (kind === 'WATER') {
     drawDrop(context, 0, 1, 1.2, '#FFFFFF');
@@ -127,6 +146,11 @@ export function drawItems(context, items, seconds) {
     context.save();
     context.translate(item.x, item.y + Math.sin(seconds * 3 + item.id) * 3);
     context.lineCap = 'round';
+    if (item.kind === 'FREEZE') {
+      drawIceCube(context, 17);
+      context.restore();
+      continue;
+    }
     context.fillStyle = ITEM_LOOKS[item.kind].colour;
     context.strokeStyle = OUTLINE;
     context.lineWidth = 4;

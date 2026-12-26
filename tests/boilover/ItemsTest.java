@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -18,8 +19,35 @@ class ItemsTest {
 
     @Test
     void thereAreNeverTooManyItems() {
-        for (int i = 0; i < 10; i++) waitForNextItem(List.of());
-        assertEquals(Items.MOST_ITEMS, items.all().size());
+        for (int i = 0; i < 30; i++) waitForNextItem(List.of());
+        assertEquals(Items.MOST_ITEMS + 1, items.all().size());   // and the ice cube
+    }
+
+    @Test
+    void pansHangOnTheRailsAndBreadIsInTheToaster() {
+        Set<Double> panPlaces = new HashSet<>();
+        Set<Double> toastPlaces = new HashSet<>();
+        for (int round = 0; round < 100; round++) {
+            items.clear();
+            for (int i = 0; i < Items.MOST_ITEMS; i++) waitForNextItem(List.of());
+            for (Item item : items.all()) {
+                if (item.kind() == Item.Kind.PAN) panPlaces.add(item.x());
+                if (item.kind() == Item.Kind.TOAST) toastPlaces.add(item.x());
+            }
+        }
+        assertEquals(Set.of(644.0, 1924.0, 2770.0), panPlaces);
+        assertEquals(Set.of(1074.0), toastPlaces);
+    }
+
+    @Test
+    void aKettleThatTouchesTheFridgeTakesTheIceCube() {
+        Player player = new Player(1);
+        player.x = 1200 - Player.WIDTH;   // stands against the left side of the fridge
+        items.step(List.of(player));
+        assertEquals(Weapon.FREEZE, player.weapon);
+        assertTrue(items.all().isEmpty());
+        for (int i = 0; i < Items.TICKS_TO_NEXT_ICE_CUBE; i++) items.step(List.of());
+        assertTrue(items.all().stream().anyMatch(item -> item.kind() == Item.Kind.FREEZE));
     }
 
     @Test
@@ -41,6 +69,6 @@ class ItemsTest {
             assertEquals(item.kind().weapon != null, player.weaponTicks > 0);
             seen.add(item.kind());
         }
-        assertEquals(EnumSet.allOf(Item.Kind.class), seen);
+        assertEquals(EnumSet.complementOf(EnumSet.of(Item.Kind.FREEZE)), seen);
     }
 }

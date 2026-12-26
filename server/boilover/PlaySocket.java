@@ -9,8 +9,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
-import org.springframework.web.socket.PingMessage;
-import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.adapter.NativeWebSocketSession;
@@ -84,14 +82,7 @@ class PlaySocket extends TextWebSocketHandler {
             session.close(TOO_FAST);
             return;
         }
-        client.connection().buttonsArrived();
         client.room().receive(client.connection(), message.getPayload());
-    }
-
-    @Override
-    protected void handlePongMessage(WebSocketSession session, PongMessage message) {
-        Client client = clients.get(session.getId());
-        if (client != null) client.connection().pongArrived(System.nanoTime());
     }
 
     /** Spring always calls this at the end, also after an error. */
@@ -106,10 +97,7 @@ class PlaySocket extends TextWebSocketHandler {
     /** Runs on its own virtual thread for each browser, so a slow browser makes only itself wait. */
     private void sendMessages(WebSocketSession session, Connection connection) {
         try {
-            while (true) {
-                session.sendMessage(new TextMessage(connection.takeMessage()));
-                if (connection.startPing(System.nanoTime())) session.sendMessage(new PingMessage());
-            }
+            while (true) session.sendMessage(new TextMessage(connection.takeMessage()));
         } catch (InterruptedException e) {
             // The browser has gone, and afterConnectionClosed stopped this thread
         } catch (IOException | IllegalStateException e) {

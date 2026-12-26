@@ -3,10 +3,13 @@
 // Pressing Replay switches on one more button in the number that we send to the server.
 // We keep it on until the new round starts, so a lost or late message does not matter.
 
+import { fillScoreCard } from './score-card.js';
+
 export const REPLAY = 32;   // the same as in Fight.java
 
 const panel = document.getElementById('results');
 const title = document.getElementById('results-title');
+const scoreList = document.getElementById('results-scores');
 const info = document.getElementById('results-info');
 const replayButton = document.getElementById('replay');
 
@@ -43,6 +46,7 @@ export function showResults(players, world, myId) {
   const readyCount = people.filter(player => (player.buttons & REPLAY) !== 0).length;
 
   panel.hidden = false;
+  fillScoreCard(scoreList, players, myId);
   if (world.winnerId === myId) setText(title, 'You win!');
   else setText(title, winner ? `${winner.name} wins!` : 'Round over');   // the winner may have left
   setText(replayButton, wantsReplay ? 'Ready' : 'Replay');

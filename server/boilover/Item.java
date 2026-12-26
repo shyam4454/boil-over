@@ -12,7 +12,9 @@ record Item(long id, Kind kind, double x, double y) {
         BOUNCY(Weapon.BOUNCY),
         JET(Weapon.JET),
         PEAS(Weapon.PEAS),
-        TOAST(Weapon.TOAST);
+        TOAST(Weapon.TOAST),
+        /** Only in the fridge. See Items. */
+        FREEZE(Weapon.FREEZE);
 
         /** Null if this item is not a weapon. */
         final Weapon weapon;
@@ -24,8 +26,12 @@ record Item(long id, Kind kind, double x, double y) {
 
     static final double RADIUS = 20;
 
+    /** The fridge is solid, so a kettle that touches its side must be able to reach the middle. */
+    private static final double REACH_INTO_FRIDGE = 60;
+
     boolean touches(Player player) {
-        return x + RADIUS > player.x && x - RADIUS < player.x + Player.WIDTH
-            && y + RADIUS > player.y && y - RADIUS < player.y + Player.HEIGHT;
+        double reach = kind == Kind.FREEZE ? REACH_INTO_FRIDGE : RADIUS;
+        return x + reach > player.x && x - reach < player.x + Player.WIDTH
+            && y + reach > player.y && y - reach < player.y + Player.HEIGHT;
     }
 }

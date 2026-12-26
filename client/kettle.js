@@ -93,10 +93,10 @@ function drawMuzzleSteam(context, facing, reload) {
   const strength = reload / RELOAD_STEPS;   // 1 at the shot, then down to 0
   if (strength <= 0) return;
   const distance = 1 - strength;
-  context.fillStyle = `rgba(255,255,255,${0.75 * strength})`;
+  context.fillStyle = `rgba(255,255,255,${0.4 * strength})`;
   for (const side of [-1, 0, 1]) {
     const forward = 38 + distance * (side === 0 ? 26 : 16);
-    fillCircle(context, facing * forward, -HEIGHT / 2 + side * distance * 14, 4 + distance * 6);
+    fillCircle(context, facing * forward, -HEIGHT / 2 + side * distance * 14, 2 + distance * 6);
   }
 }
 
@@ -107,6 +107,21 @@ function drawEye(context, x) {
   context.fill();
   context.fillStyle = OUTLINE;
   fillCircle(context, x + 3.5, 73, 5);
+}
+
+function drawLidPart(context) {
+  context.fillStyle = OUTLINE;
+  context.fill(LID);
+  fillCircle(context, 60, 37, 7);   // the knob
+}
+
+// The lid alone, with its middle at (0, 0)
+export function drawLid(context) {
+  context.save();
+  context.scale(PICTURE_SCALE * 1.8, PICTURE_SCALE * 1.8);   // larger, so that you notice it
+  context.translate(-60, -42);
+  drawLidPart(context);
+  context.restore();
 }
 
 function drawBody(context, colour) {
@@ -123,9 +138,7 @@ function drawBody(context, colour) {
     context.stroke(part);
   }
 
-  context.fillStyle = OUTLINE;
-  context.fill(LID);
-  fillCircle(context, 60, 37, 7);   // the knob on the lid
+  drawLidPart(context);
   context.beginPath();
   context.roundRect(18, 98, 84, 12, 6);   // the base
   context.fill();
@@ -134,9 +147,29 @@ function drawBody(context, colour) {
   drawEye(context, 85);
 }
 
+// The kettle is still visible inside the ice.
+function drawIceBlock(context, player) {
+  context.save();
+  context.translate(player.x + WIDTH / 2, player.y + HEIGHT / 2 - 4);
+  context.fillStyle = 'rgba(150,220,255,0.55)';
+  context.strokeStyle = '#E8F9FF';
+  context.lineWidth = 4;
+  context.beginPath();
+  context.roundRect(-38, -38, 76, 70, 12);
+  context.fill();
+  context.stroke();
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(-26, -4);
+  context.lineTo(-26, -26);
+  context.lineTo(-8, -26);
+  context.stroke();
+  context.restore();
+}
+
 export function drawKettle(context, player, { name, nameColour }) {
   if (player.knockedOut) return;   // effects.js draws the cloud of steam
-  const isFlying = (player.buttons & FLY) !== 0 && player.water > 0;
+  const isFlying = (player.buttons & FLY) !== 0 && player.water > 0 && player.frozen === 0;
 
   context.save();
   if (player.safe) context.globalAlpha *= 0.5;   // see-through while it cannot be hit
@@ -158,4 +191,5 @@ export function drawKettle(context, player, { name, nameColour }) {
   context.translate(-60, -110);
   drawBody(context, colourOf(player.id));
   context.restore();
+  if (player.frozen > 0) drawIceBlock(context, player);
 }

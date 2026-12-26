@@ -2,7 +2,8 @@ package boilover;
 
 /**
  * What one press of the shoot button fires. All weapons use the same water and the same reload time,
- * because the browser predicts those two. Everything here is decided by the server alone.
+ * because the browser predicts those two. The browser also draws its own shots at once, so the values
+ * for flying are in client/weapons.js too. Only the server decides what a shot hits.
  */
 enum Weapon {
     /** The one that everybody starts with. */
@@ -24,7 +25,10 @@ enum Weapon {
     PEAS(900, 7, 40, 1, 90, 0, false, 3, 0),
 
     /** Two slices that fly up and come down in front of you, so they go over things. */
-    TOAST(420, 15, 100, 2, 300, 1300, false, 1, -700, -480);
+    TOAST(420, 15, 100, 2, 300, 1300, false, 1, -700, -480),
+
+    /** The ice cube from the fridge. It does not heat. It freezes, and there is only one of it. See Fight. */
+    FREEZE(700, 13, 44, 0, 120, 0, false, 1, 0);
 
     /** Between two shots of one burst. */
     static final int TICKS_IN_BURST = 5;

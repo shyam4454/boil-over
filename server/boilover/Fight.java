@@ -3,7 +3,7 @@ package boilover;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Random;
+import java.util.random.RandomGenerator;
 
 /**
  * Shots, items, the stove, scores and rounds for one room. Only the game loop uses it.
@@ -17,7 +17,8 @@ final class Fight {
     static final int HEAT_PER_HIT = 2;          // so that a pea can be half a hit
     static final int HEAT_TO_BOIL_OVER = 3 * HEAT_PER_HIT;
     static final int POINTS_TO_WIN = 5;
-    static final int RESPAWN_TICKS = 3 * Room.TICKS_PER_SECOND;
+    static final int RESPAWN_TICKS = 4 * Room.TICKS_PER_SECOND;   // enough for the explosion and the replay
+    static final int FREEZE_TICKS = 2 * Room.TICKS_PER_SECOND;
     static final int SAFE_TICKS = 90;                            // 1.5 seconds without hits after a start
     static final int LONGEST_PAUSE_TICKS = 15 * Room.TICKS_PER_SECOND;    // between two rounds
 
@@ -30,11 +31,16 @@ final class Fight {
     private static final double[] START_PLACES = {100, 700, 1000, 1500, 2000, 2350, 2700, 3150, 3750};
 
     private final List<Shot> shots = new ArrayList<>();
-    private final Items items = new Items(new Random());
+    private final Items items;
     private final Stove stove = new Stove();
     private long lastShotId;
     private Player winner;     // null while a round is being played
     private int pauseTicks;
+
+    /** Tests give a random with a seed, so that every run is the same. */
+    Fight(RandomGenerator random) {
+        items = new Items(random);
+    }
 
     /** Call this once for each tick, after everyone has moved. */
     void step(List<Player> players) {
@@ -95,9 +101,13 @@ final class Fight {
     }
 
     private void startShooting(Player player) {
+        player.firedByPress = player.inputs.used();
+        player.shotsOfPress = 0;
         fire(player);
         player.burstLeft = player.weapon.burst - 1;
         player.burstTicks = Weapon.TICKS_IN_BURST;
+        if (player.weapon == Weapon.FREEZE) player.weaponTicks = 0;   // one cube is one shot
+        if (player.weaponTicks == 0) player.weapon = Weapon.DROP;
     }
 
     private void continueBurst(Player player) {
@@ -158,6 +168,7 @@ final class Fight {
     private void hit(Shot shot, Player target) {
         target.vx += shot.direction * shot.weapon.push;
         target.vy -= PUSH_UP;
+        if (shot.weapon == Weapon.FREEZE) freeze(target);
         heatUp(target, shot.weapon.heat, shot.owner.id);
         if (!target.isKnockedOut()) return;
 
@@ -166,6 +177,11 @@ final class Fight {
             winner = shot.owner;
             pauseTicks = LONGEST_PAUSE_TICKS;
         }
+    }
+
+    private static void freeze(Player target) {
+        target.frozenTicks = FREEZE_TICKS;
+        target.burstLeft = 0;
     }
 
     /** byId is the player who did it, or 0 for the stove. */
@@ -205,6 +221,7 @@ final class Fight {
         player.weaponTicks = 0;
         player.burstLeft = 0;
         player.panBlocks = 0;
+        player.frozenTicks = 0;
         player.burnTicks = 0;
         player.safeTicks = SAFE_TICKS;
     }

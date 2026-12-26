@@ -9,6 +9,8 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 class BotTest {
+    private static final int GAMES_TO_COMPARE = 20;
+
     /** Plays bots against each other for ten minutes of game time. The seed makes every run the same. */
     @Test
     void botsFightAndNeverGetStuckForLong() {
@@ -21,12 +23,12 @@ class BotTest {
             players.add(player);
             bots.add(new Bot(player, BotLevel.NORMAL, random));
         }
-        Fight fight = new Fight();
+        Fight fight = new Fight(random);
         int rounds = 0;
         boolean wasWon = false;
         for (int tick = 0; tick < 10 * 60 * 60; tick++) {
             for (Bot bot : bots) bot.player.buttons = bot.chooseButtons(players, fight.stoveState());
-            for (Player player : players) if (!player.isKnockedOut()) Movement.step(player, player.buttons);
+            for (Player player : players) if (!player.isKnockedOut()) player.move();
             fight.step(players);
             boolean isWon = fight.winner() != null;
             if (isWon && !wasWon) rounds++;
@@ -35,16 +37,23 @@ class BotTest {
         assertTrue(rounds >= 3, "rounds finished: " + rounds);
     }
 
+    /** One game can be lucky, so this adds up many games. */
+    private static int timesBoiledOverInAllGames(BotLevel level) {
+        int times = 0;
+        for (int seed = 0; seed < GAMES_TO_COMPARE; seed++) times += timesBoiledOver(level, new Random(seed));
+        return times;
+    }
+
     /** How often four bots boil over somebody who never moves, in ten minutes of game time. */
-    private static int timesBoiledOver(BotLevel level) {
+    private static int timesBoiledOver(BotLevel level, Random random) {
         Player idle = new Player(1);
-        Bots bots = new Bots(level);
-        Fight fight = new Fight();
+        Bots bots = new Bots(level, random);
+        Fight fight = new Fight(random);
         int times = 0;
         for (int tick = 0; tick < 10 * 60 * 60; tick++) {
             List<Player> everyone = new ArrayList<>(List.of(idle));
             everyone.addAll(bots.play(everyone, fight.stoveState()));
-            for (Player player : everyone) if (!player.isKnockedOut()) Movement.step(player, player.buttons);
+            for (Player player : everyone) if (!player.isKnockedOut()) player.move();
             boolean wasKnockedOut = idle.isKnockedOut();
             fight.step(everyone);
             if (idle.isKnockedOut() && !wasKnockedOut) times++;
@@ -54,17 +63,29 @@ class BotTest {
 
     @Test
     void easyBotsAreMuchLessDangerous() {
-        int easy = timesBoiledOver(BotLevel.EASY);
-        int normal = timesBoiledOver(BotLevel.NORMAL);
+        int easy = timesBoiledOverInAllGames(BotLevel.EASY);
+        int normal = timesBoiledOverInAllGames(BotLevel.NORMAL);
         System.out.println("Idle player boiled over: easy " + easy + ", normal " + normal);
         assertTrue(easy * 3 < normal * 2, "easy " + easy + ", normal " + normal);
     }
 
     @Test
+    void everyKettleHasItsOwnColour() {
+        int colours = 6;   // in client/kettle.js
+        for (int people = 1; people <= colours; people++) {
+            List<Player> everyone = new ArrayList<>();
+            for (int id = 1; id <= people; id++) everyone.add(new Player(id));
+            everyone.addAll(new Bots(BotLevel.EASY, new Random(7)).play(everyone, Stove.State.OFF));
+            long different = everyone.stream().map(player -> player.id % colours).distinct().count();
+            assertEquals(everyone.size(), different);
+        }
+    }
+
+    @Test
     void botsFillEmptyPlacesAndLeaveWhenPeopleJoin() {
-        Bots bots = new Bots(BotLevel.EASY);
+        Bots bots = new Bots(BotLevel.EASY, new Random(7));
         assertEquals(4, bots.play(List.of(new Player(1)), Stove.State.OFF).size());
         assertEquals(3, bots.play(List.of(new Player(1), new Player(2)), Stove.State.OFF).size());
-        assertEquals(0, new Bots(BotLevel.NONE).play(List.of(new Player(1)), Stove.State.OFF).size());
+        assertEquals(0, new Bots(BotLevel.NONE, new Random(7)).play(List.of(new Player(1)), Stove.State.OFF).size());
     }
 }

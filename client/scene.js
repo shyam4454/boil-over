@@ -1,4 +1,5 @@
 // Shows the score list and the message when you are knocked out.
+import { fillScoreCard } from './score-card.js';
 
 const scoreList = document.getElementById('scores');
 const banner = document.getElementById('banner');
@@ -11,9 +12,7 @@ function setText(element, text) {
 export function showScores(players, myId) {
   const isFight = players.length > 1;
   scoreList.hidden = !isFight;
-  if (!isFight) return;
-  const best = [...players].sort((a, b) => b.score - a.score || a.id - b.id);
-  setText(scoreList, best.map(player => `${player.name}${player.id === myId ? ' (you)' : ''}  ${player.score}`).join('\n'));
+  if (isFight) fillScoreCard(scoreList, players, myId);
 }
 
 function knockOutMessage(players, me) {

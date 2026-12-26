@@ -20,26 +20,18 @@
 </header>
 <main>
   <canvas id="game" tabindex="0" aria-label="Kitchen game. Fly with W, A and D and shoot with F. On a touch screen, drag on the left to fly and press on the right to shoot."></canvas>
-  <div id="scores" hidden></div>
+  <ol id="scores" class="score-card" aria-label="Scores" hidden></ol>
   <p id="banner" role="status" hidden>You boiled over!</p>
   <section id="results" aria-labelledby="results-title" hidden>
     <h2 id="results-title" role="status"></h2>
+    <ol id="results-scores" class="score-card" aria-label="Final scores"></ol>
     <button id="replay" type="button" class="main-button">Replay</button>
     <p id="results-info"></p>
     <button id="why" type="button" hidden>Why did I die?</button>
   </section>
   <section id="death" aria-label="Why did I die?" hidden>
     <h2 id="death-title"></h2>
-    <div class="screens">
-      <figure>
-        <figcaption id="my-screen-title"></figcaption>
-        <canvas id="my-screen"></canvas>
-      </figure>
-      <figure>
-        <figcaption id="their-screen-title"></figcaption>
-        <canvas id="their-screen"></canvas>
-      </figure>
-    </div>
+    <canvas id="their-screen"></canvas>
     <p id="death-info"></p>
     <button id="death-close" type="button" hidden>Close</button>
   </section>

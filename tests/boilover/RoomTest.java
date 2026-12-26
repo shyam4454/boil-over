@@ -34,6 +34,21 @@ class RoomTest {
     }
 
     @Test
+    void measuresTheDelayAndKeepsItApartFromTheButtons() throws Exception {
+        Connection connection = new Connection();
+        room.join(connection, "");
+        for (int i = 0; i < Room.TICKS_PER_QUESTION; i++) room.tick();
+        Thread.sleep(30);
+        room.receive(connection, String.valueOf(Room.ANSWER + Movement.RIGHT));
+        for (int i = 0; i < Connection.OUTBOX_SIZE * 3; i++) room.tick();   // only new messages are left
+
+        assertTrue(connection.pingMillis() >= 30);
+        String world = connection.takeMessage();
+        assertTrue(world.contains("\"ping\":" + connection.pingMillis()));
+        assertTrue(world.contains("\"buttons\":" + Movement.RIGHT + ","), world);
+    }
+
+    @Test
     void closesOnlyAfterBeingEmptyForLongEnough() {
         assertFalse(room.closeIfEmptyFor(MINUTE, MINUTE.toNanos() - 1));
         assertTrue(room.closeIfEmptyFor(MINUTE, MINUTE.toNanos()));
@@ -51,7 +66,7 @@ class RoomTest {
         Connection connection = new Connection();
         room.join(connection, "");
         connection.takeMessage();   // the welcome
-        for (String bad : new String[] {"hello", "", "-1", "64", "1.5", "99999999999"}) room.receive(connection, bad);
+        for (String bad : new String[] {"hello", "", "-1", "128", "1.5", "99999999999"}) room.receive(connection, bad);
         for (int i = 0; i < 3; i++) room.tick();
         String world = connection.takeMessage();
         assertTrue(world.contains("\"x\":100.0"), world);

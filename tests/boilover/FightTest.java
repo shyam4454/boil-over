@@ -7,11 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Random;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class FightTest {
-    private final Fight fight = new Fight();
+    private final Fight fight = new Fight(new Random(7));
     private final Player shooter = new Player(1);
     private final Player target = new Player(2);
     private final List<Player> players = List.of(shooter, target);
@@ -112,6 +113,27 @@ class FightTest {
         shooter.weaponTicks = 100;
         shootAndWait();
         assertEquals(3, target.heat);
+    }
+
+    @Test
+    void aFrozenKettleCannotMoveOrShootForAWhile() {
+        shooter.weapon = Weapon.FREEZE;
+        shooter.weaponTicks = 100;
+        shootAndWait();
+        assertEquals(0, target.heat);
+        assertTrue(target.frozenTicks > 0);
+        assertEquals(Weapon.DROP, shooter.weapon);   // one cube is one shot
+
+        target.buttons = Movement.RIGHT | Movement.SHOOT;
+        target.vx = 0;
+        double x = target.x;
+        while (target.frozenTicks > 0) {
+            target.move();
+            assertTrue(!target.shotFired);
+        }
+        assertEquals(x, target.x);
+        target.move();
+        assertTrue(target.shotFired && target.x > x);
     }
 
     @Test

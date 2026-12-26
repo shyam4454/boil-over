@@ -1,8 +1,8 @@
-// "Why did I die?" shows the last second before you boiled over, on both players' screens.
+// "Why did I die?" shows the last second before you boiled over, on the screen of the player who did it.
 //
-// Every screen shows its own kettle at once, but everything else a little late. So two players
+// Every screen shows its own kettle and shots at once, but everything else a little late. So two players
 // never see exactly the same fight. We keep the server's true positions for a few seconds.
-// For each player we then draw the own kettle at one moment, and the rest from a moment earlier.
+// We then draw the shooter's own kettle at one moment, and you from a moment earlier.
 import { WIDTH, HEIGHT, WORLD_WIDTH } from './movement.js';
 import { WORLD_HEIGHT } from './kitchen.js';
 import { drawKettle } from './kettle.js';
@@ -10,9 +10,10 @@ import { drawShot } from './effects.js';
 import { mixWorlds, DELAY, TICKS_PER_SECOND } from './snapshots.js';
 
 const TICKS_KEPT = 200;       // enough for the part that we show and the longest delay
-const TICKS_SHOWN = 75;
+const TICKS_SHOWN = 60;
 const PLAY_SPEED = 0.5;
-const SECONDS_AT_END = 0.8;   // stand still on the last picture before starting again
+const SECONDS_AT_END = 1.2;   // stand still and grey after the final hit, before starting again
+const SECONDS_BEFORE = 0.8;   // first let the player see the kettle explode
 const TRUE_PLACE_STRENGTH = 0.35;
 const SMALLEST_VIEW = 420;    // world units
 const LARGEST_VIEW = 1300;
@@ -23,14 +24,12 @@ const title = document.getElementById('death-title');
 const info = document.getElementById('death-info');
 const closeButton = document.getElementById('death-close');
 const openButton = document.getElementById('why');
-const screens = [
-  { canvas: document.getElementById('my-screen'), title: document.getElementById('my-screen-title') },
-  { canvas: document.getElementById('their-screen'), title: document.getElementById('their-screen-title') },
-];
+const screen = document.getElementById('their-screen');
 
 let recorded = [];        // the newest worlds from the server, oldest first
 let lastDeath = null;
 let isOpenedByButton = false;
+let knockedOutAt = null;  // seconds, or null
 let startTime = null;     // when the replay on the screen began, or null
 
 function findPlayer(world, id) {
@@ -46,13 +45,13 @@ function worldAt(worlds, tick) {
 }
 
 // How old the others are on this player's screen, in ticks. A bot has no screen and no internet delay.
-function delayOf(player, extraMilliseconds) {
+function delayOf(player) {
   if (player.bot) return 0;
-  return DELAY + (player.ping + extraMilliseconds) / 1000 * TICKS_PER_SECOND;
+  return DELAY + player.ping / 1000 * TICKS_PER_SECOND;
 }
 
-// Call this for each world message. extraMilliseconds is the delay that ?delay= adds for testing.
-export function recordWorld(world, myId, extraMilliseconds) {
+// Call this for each world message.
+export function recordWorld(world, myId) {
   const before = recorded.at(-1);
   recorded.push(world);
   while (recorded[0].tick < world.tick - TICKS_KEPT) recorded.shift();
@@ -68,8 +67,8 @@ export function recordWorld(world, myId, extraMilliseconds) {
   lastDeath = {
     worlds: [...recorded],
     endTick: world.tick - 0.01,   // just before, while your kettle is still there
-    me: { id: me.id, name: 'You', delay: delayOf(me, extraMilliseconds) },
-    shooter: { id: shooter.id, name: shooter.name, isBot: shooter.bot, delay: delayOf(shooter, 0) },
+    me: { id: me.id, name: 'You' },
+    shooter: { id: shooter.id, name: shooter.name, isBot: shooter.bot, delay: delayOf(shooter) },
   };
   startTime = null;
 }
@@ -83,7 +82,7 @@ export function forgetDeaths() {
 
 // ---- drawing
 
-// Follows both players. Both screens use the true places, so that you can compare them.
+// Follows both players
 function chooseView(death, world) {
   const me = findPlayer(world, death.me.id);
   const shooter = findPlayer(world, death.shooter.id);
@@ -118,17 +117,18 @@ function drawScreen(canvas, background, death, viewer, other, tick) {
   context.drawImage(background, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
   const seen = worldAt(death.worlds, tick - viewer.delay);
-  const isInFight = shot => [viewer.id, other.id].includes(shot.ownerId);
+  const isFrom = player => shot => shot.ownerId === player.id;
 
   if (viewer.delay > 0) {
     context.globalAlpha = TRUE_PLACE_STRENGTH;
     drawPlayer(context, truth, other.id, '');
-    for (const shot of truth.shots.filter(isInFight)) drawShot(context, shot);
+    for (const shot of truth.shots.filter(isFrom(other))) drawShot(context, shot);
     context.globalAlpha = 1;
   }
   drawPlayer(context, seen, other.id, other.name);
   drawPlayer(context, truth, viewer.id, viewer.name);
-  for (const shot of seen.shots.filter(isInFight)) drawShot(context, shot);
+  for (const shot of truth.shots.filter(isFrom(viewer))) drawShot(context, shot);   // your own shots start at once
+  for (const shot of seen.shots.filter(isFrom(other))) drawShot(context, shot);
 }
 
 function drawPlayer(context, world, id, name) {
@@ -140,12 +140,10 @@ function inMilliseconds(ticks) {
   return Math.round(ticks / TICKS_PER_SECOND * 1000);
 }
 
-function explain({ me, shooter }) {
-  const mine = `Your screen was ${inMilliseconds(me.delay)} ms behind.`;
-  const theirs = shooter.isBot
-    ? `${shooter.name} is a bot, so it had no delay.`
-    : `${shooter.name}'s screen was ${inMilliseconds(shooter.delay)} ms behind.`;
-  return `${mine} ${theirs} Pale shapes are the true places on the server, which decides every hit.`;
+function explain({ shooter }) {
+  if (shooter.isBot) return `This is what ${shooter.name} saw. A bot has no delay, so it saw the true places.`;
+  return `This is what ${shooter.name} saw, ${inMilliseconds(shooter.delay)} ms behind the server. `
+    + 'Pale shapes are the true places on the server, which decides every hit.';
 }
 
 function setText(element, text) {
@@ -156,7 +154,9 @@ function setText(element, text) {
 export function showDeathReplay(background, seconds, { isKnockedOut, isRoundOver }) {
   if (!isRoundOver) isOpenedByButton = false;
   openButton.hidden = lastDeath === null;
-  const isWanted = isRoundOver ? isOpenedByButton : isKnockedOut;
+  knockedOutAt = isKnockedOut ? knockedOutAt ?? seconds : null;
+  const hasExploded = knockedOutAt !== null && seconds - knockedOutAt > SECONDS_BEFORE;
+  const isWanted = isRoundOver ? isOpenedByButton : hasExploded;
   panel.hidden = !isWanted || lastDeath === null;
   closeButton.hidden = !isOpenedByButton;
   if (panel.hidden) {
@@ -168,14 +168,13 @@ export function showDeathReplay(background, seconds, { isKnockedOut, isRoundOver
   const { me, shooter, endTick } = lastDeath;
   const secondsToPlay = TICKS_SHOWN / TICKS_PER_SECOND / PLAY_SPEED;
   const played = (seconds - startTime) % (secondsToPlay + SECONDS_AT_END);
-  const tick = endTick - TICKS_SHOWN + Math.min(TICKS_SHOWN, played * PLAY_SPEED * TICKS_PER_SECOND);
+  const ticksPlayed = Math.min(TICKS_SHOWN, played * PLAY_SPEED * TICKS_PER_SECOND);
+  const tick = endTick - TICKS_SHOWN + ticksPlayed;
 
   setText(title, `${shooter.name} boiled you over!`);
-  setText(screens[0].title, 'Your screen');
-  setText(screens[1].title, `${shooter.name}'s screen`);
   setText(info, explain(lastDeath));
-  drawScreen(screens[0].canvas, background, lastDeath, me, shooter, tick);
-  drawScreen(screens[1].canvas, background, lastDeath, shooter, me, tick);
+  screen.classList.toggle('after-hit', ticksPlayed === TICKS_SHOWN);
+  drawScreen(screen, background, lastDeath, shooter, me, tick);
 }
 
 openButton.addEventListener('click', () => {

@@ -49,6 +49,11 @@ function touches(p, r) {
   return p.x < r.x + r.w && p.x + WIDTH > r.x && p.y < r.y + r.h && p.y + HEIGHT > r.y;
 }
 
+export function isAtTap(p, tap) {
+  // The middle of the sink is 60 to the right of the tap
+  return Math.abs(p.x + WIDTH / 2 - tap - 60) < 62 && p.y > GROUND - HEIGHT - 70;
+}
+
 // Moves one player by one step.
 export function step(p, buttons) {
   // 1. Sideways speed
@@ -107,11 +112,7 @@ export function step(p, buttons) {
 
   // 5. Refill water: quickly at a tap, slowly on the ground
   if (!flying) {
-    let atTap = false;
-    for (const t of TAPS) {
-      if (Math.abs(p.x + WIDTH / 2 - t - 60) < 62 && p.y > GROUND - HEIGHT - 70) atTap = true;
-    }
-    if (atTap) p.water += 110 * DT;
+    if (TAPS.some(tap => isAtTap(p, tap))) p.water += 110 * DT;
     else if (p.onGround) p.water += 14 * DT;
     if (p.water > 100) p.water = 100;
   }

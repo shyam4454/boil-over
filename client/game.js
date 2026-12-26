@@ -9,8 +9,10 @@ import { drawStove } from './stove.js';
 import { demoWorld } from './demo.js';
 import { showScores, showBanner } from './scene.js';
 import { showResults, replayBit } from './results.js';
+import { OwnShots } from './own-shots.js';
+import { drawTapWater } from './tap-water.js';
 import { recordWorld, showDeathReplay, forgetDeaths } from './death-replay.js';
-import { net, connect, disconnect, sendButtons, testDelay } from './net.js';
+import { net, connect, disconnect, sendButtons } from './net.js';
 import { playSounds } from './sound.js';
 import { startMenu, showRefused, isMenuOpen } from './menu.js';
 import { Prediction } from './prediction.js';
@@ -208,6 +210,7 @@ function drawHeader(players, me) {
 const LONGEST_GAP = 0.1;   // seconds. After a long pause, do not try to catch up on all of it.
 
 const prediction = new Prediction();   // your kettle, online or alone
+const ownShots = new OwnShots();
 const snapshots = new Snapshots();      // everyone else
 const prefersStillPicture = matchMedia('(prefers-reduced-motion: reduce)');
 const effects = new Effects({ canShake: () => !prefersStillPicture.matches });
@@ -224,9 +227,21 @@ function runStep() {
   } else {
     prediction.playAlone(buttons);
   }
+  flyOwnShots();
+}
+
+function flyOwnShots() {
+  const world = net.online ? snapshots.world() : NO_WORLD;
+  if (world.winnerId !== 0) {   // nobody can shoot between two rounds
+    ownShots.clear();
+    return;
+  }
+  const me = { ...prediction.player, id: net.myId ?? 0 };
+  ownShots.step(me, prediction.inputsSent, world.players.filter(player => player.id !== me.id));
 }
 
 function startOnline() {
+  ownShots.clear();
   prediction.start();
   snapshots.clear();
   forgetDeaths();
@@ -234,7 +249,7 @@ function startOnline() {
 
 function receiveWorld(world) {
   snapshots.add(world);
-  recordWorld(world, net.myId, testDelay);
+  recordWorld(world, net.myId);
   const me = world.players.find(player => player.id === net.myId);
   if (!me) return;
   prediction.correct(me);
@@ -265,15 +280,17 @@ function playFrame(elapsed) {
   const others = world.players.filter(player => player.id !== me.id);
   const players = [...others, me];   // you are last, so that you are drawn in front
   moveCamera(me);
-  effects.update(players, world, elapsed, me.id);
+  const shots = ownShots.mixWith(world.shots, me.id);
+  effects.update(players, { ...world, shots }, elapsed, me.id);
   const seconds = performance.now() / 1000;
   drawBackground();
   drawStove(context, world.stove, seconds);
   drawItems(context, world.items, seconds);
-  drawThings(players, world.shots, player => ({
+  drawThings(players, shots, player => ({
     name: player.name,
     nameColour: player === me ? MY_NAME_COLOUR : NAME_COLOUR,
   }));
+  drawTapWater(context, players, seconds);
   drawArrows(context, others, { x: cameraX, width: canvas.width / scale });
   drawHeader(players, me);
   showScores(players, me.id);
@@ -292,6 +309,7 @@ startMenu({
   practise(name) {
     myName = name;
     prediction.start();
+    ownShots.clear();
   },
   endGame() {
     releaseControls();

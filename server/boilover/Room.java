@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +28,12 @@ class Room {
     private static final int ALL_BUTTONS =
         Movement.LEFT | Movement.RIGHT | Movement.FLY | Movement.DOWN | Movement.SHOOT | Fight.REPLAY;
 
+    /** Not a button. The browser repeats the newest question here, so that we can measure its delay. */
+    static final int ANSWER = 64;
+
+    /** The question is 0 for this many ticks, then 1, and so on. client/net.js works it out from the tick. */
+    static final int TICKS_PER_QUESTION = 2 * TICKS_PER_SECOND;
+
     private static final Logger log = LoggerFactory.getLogger(Room.class);
 
     final String code;
@@ -36,7 +43,7 @@ class Room {
     private long emptySince;     // used only in synchronized methods. System.nanoTime()
 
     // Used only by the game loop
-    private final Fight fight = new Fight();
+    private final Fight fight;
     private final Bots bots;
     private long ticks;
 
@@ -44,7 +51,9 @@ class Room {
         this.code = code;
         this.maxPlayers = maxPlayers;
         this.emptySince = now;
-        this.bots = new Bots(botLevel);
+        Random random = new Random();
+        this.fight = new Fight(random);
+        this.bots = new Bots(botLevel, random);
     }
 
     /**
@@ -76,17 +85,18 @@ class Room {
 
     /** A browser sent the buttons for one of its steps, for example "5". */
     void receive(Connection connection, String text) {
-        int buttons;
+        int number;
         try {
-            buttons = Integer.parseInt(text);
+            number = Integer.parseInt(text);
         } catch (NumberFormatException e) {
             return;   // Not a number. Logging it would let one bad browser fill our log.
         }
-        if (buttons < 0 || buttons > ALL_BUTTONS) return;
+        if (number < 0 || number > (ALL_BUTTONS | ANSWER)) return;
+        connection.answer((number & ANSWER) == 0 ? 0 : 1, System.nanoTime());
 
         // Only store the buttons. The game loop moves the player.
         Player player = players.get(connection);
-        if (player != null) player.inputs.add(buttons);
+        if (player != null) player.inputs.add(number & ALL_BUTTONS);
     }
 
     /** A browser has gone. */
@@ -113,13 +123,21 @@ class Room {
         everyone.addAll(bots.play(everyone, fight.stoveState()));
 
         for (Player player : everyone) {
-            if (!player.isKnockedOut()) Movement.step(player, player.buttons);
+            if (!player.isKnockedOut()) player.move();
         }
         fight.step(everyone);
 
         if (ticks % TICKS_PER_WORLD_MESSAGE != 0) return;
         players.forEach((connection, player) -> player.pingMillis = connection.pingMillis());
+        if (ticks % TICKS_PER_QUESTION == 0) askEveryone();
         sendWorld(everyone);
+    }
+
+    /** The world message with this tick is the question. */
+    private void askEveryone() {
+        int question = (int) (ticks / TICKS_PER_QUESTION % 2);
+        long now = System.nanoTime();
+        for (Connection connection : players.keySet()) connection.ask(question, now);
     }
 
     /** Sends the same message to every browser. */

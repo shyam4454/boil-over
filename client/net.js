@@ -13,7 +13,7 @@ const SILENCE_CHECK_INTERVAL = 1000;
 
 // For testing only: open the page with ?delay=200 to add 200 milliseconds to every round trip.
 const LONGEST_TEST_DELAY = 2000;
-export const testDelay = Math.min(LONGEST_TEST_DELAY, Number(new URLSearchParams(location.search).get('delay')) || 0);
+const testDelay = Math.min(LONGEST_TEST_DELAY, Number(new URLSearchParams(location.search).get('delay')) || 0);
 
 function afterTestDelay(action) {
   if (testDelay > 0) setTimeout(action, testDelay / 2);   // half on the way there, half on the way back
@@ -28,6 +28,12 @@ export async function createRoom(bots) {
   return room.code;
 }
 
+// The server measures how late our answers are, by asking a question that is 0 or 1.
+// The tick in each world message tells us the question. Both numbers are the same as in Room.java.
+const ANSWER = 64;
+const TICKS_PER_QUESTION = 120;
+
+let question = 0;
 let socket = null;
 let failedAttempts = 0;
 let retryTimer = null;
@@ -102,9 +108,11 @@ function handleMessage(message, handlers) {
   if (message.type === 'welcome') {
     net.myId = message.id;
     net.status = 'online';
+    question = 0;
     failedAttempts = 0;
     handlers.onWelcome();
   } else if (message.type === 'world') {
+    question = Math.floor(message.tick / TICKS_PER_QUESTION) % 2;
     handlers.onWorld(message);
   }
 }
@@ -119,8 +127,9 @@ function nextRetryDelay() {
 
 // The game calls this once for each step, 60 times a second, while you are online.
 export function sendButtons(buttons) {
+  const number = buttons + question * ANSWER;
   const currentSocket = socket;   // after the test delay there may be a new one
   afterTestDelay(() => {
-    if (currentSocket.readyState === WebSocket.OPEN) currentSocket.send(String(buttons));
+    if (currentSocket.readyState === WebSocket.OPEN) currentSocket.send(String(number));
   });
 }

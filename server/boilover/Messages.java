@@ -25,20 +25,20 @@ final class Messages {
         int id, String name, boolean bot,
         double x, double y, double vx, double vy, double water, boolean onGround, int facing, int reload,
         int buttons, long inputsUsed,
-        int heat, int score, boolean knockedOut, int knockedOutBy, boolean safe, Weapon weapon, int pan, int ping
+        int heat, int score, boolean knockedOut, int knockedOutBy, boolean safe, Weapon weapon, int pan, int frozen, int ping
     ) {
         static PlayerView of(Player p) {
             return new PlayerView(
                 p.id, p.name, p.isBot,
                 p.x, p.y, p.vx, p.vy, p.water, p.onGround, p.facing, p.reload,
                 p.buttons, p.inputs.used(),
-                p.heat, p.score, p.isKnockedOut(), p.knockedOutBy, p.isSafe(), p.weapon, p.panBlocks, p.pingMillis);
+                p.heat, p.score, p.isKnockedOut(), p.knockedOutBy, p.isSafe(), p.weapon, p.panBlocks, p.frozenTicks, p.pingMillis);
         }
     }
 
-    private record ShotView(long id, int ownerId, Weapon weapon, int direction, double x, double y) {
+    private record ShotView(long id, int ownerId, Weapon weapon, int direction, double x, double y, long press, int part) {
         static ShotView of(Shot shot) {
-            return new ShotView(shot.id, shot.owner.id, shot.weapon, shot.direction, shot.x, shot.y);
+            return new ShotView(shot.id, shot.owner.id, shot.weapon, shot.direction, shot.x, shot.y, shot.press, shot.part);
         }
     }
 

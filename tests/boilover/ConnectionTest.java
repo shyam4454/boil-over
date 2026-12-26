@@ -1,57 +1,42 @@
 package boilover;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class ConnectionTest {
-    private static final long START = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);   // after the connection exists
-
     private final Connection connection = new Connection();
 
-    private void playAndPing(long now) {
-        connection.buttonsArrived();
-        assertTrue(connection.startPing(now));
-    }
-
-    private static long after(long millis) {
-        return START + TimeUnit.MILLISECONDS.toNanos(millis);
+    private static long at(long millis) {
+        return TimeUnit.MILLISECONDS.toNanos(millis);
     }
 
     @Test
     void measuresTheTimeToTheBrowserAndBack() {
-        playAndPing(START);
-        connection.pongArrived(after(180));
+        connection.ask(1, at(0));
+        connection.answer(0, at(50));    // sent before the browser saw the question
+        connection.answer(1, at(180));
+        connection.answer(1, at(200));   // only the first answer counts
         assertEquals(180, connection.pingMillis());
     }
 
     @Test
-    void asksOnlyEveryTwoSeconds() {
-        playAndPing(START);
-        connection.buttonsArrived();
-        assertFalse(connection.startPing(after(1999)));
-        assertTrue(connection.startPing(after(2000)));
+    void measuresAgainWithTheNextQuestion() {
+        connection.ask(1, at(0));
+        connection.answer(1, at(180));
+        connection.ask(0, at(2000));
+        connection.answer(0, at(2090));
+        assertEquals(90, connection.pingMillis());
     }
 
     @Test
-    void neverPingsASilentBrowser() {
-        playAndPing(START);
-        assertFalse(connection.startPing(after(60_000)));
-    }
-
-    @Test
-    void ignoresAnAnswerThatNobodyAskedFor() {
-        connection.pongArrived(START);
-        assertEquals(0, connection.pingMillis());
-    }
-
-    @Test
-    void aVeryLateAnswerHasALimit() {
-        playAndPing(START);
-        connection.pongArrived(after(60_000));
-        assertEquals(1000, connection.pingMillis());
+    void anAnswerToAnOldQuestionNeverLooksFast() {
+        connection.ask(1, at(0));
+        connection.ask(0, at(2000));
+        connection.answer(1, at(2500));
+        connection.ask(1, at(4000));
+        connection.answer(1, at(4010));
+        assertEquals(Connection.LONGEST_PING_MILLIS, connection.pingMillis());
     }
 }

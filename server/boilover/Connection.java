@@ -5,25 +5,28 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * One browser, as the game sees it: a place to put messages.
+ * One browser, as the game sees it: a place to put messages, and how long they take.
  *
  * The game loop must never wait for a slow browser. It only puts messages in this outbox,
  * and PlaySocket sends them from another thread.
+ *
+ * To measure the delay, the game loop asks a question that is 0 or 1, and the browser repeats it
+ * with its buttons. A WebSocket ping would be simpler, but some hosts do not pass it to the browser.
  */
 final class Connection {
     /** World messages arrive 20 times a second, so this is one second of them. */
     static final int OUTBOX_SIZE = 20;
 
+    static final int LONGEST_PING_MILLIS = 1000;
+
     private final BlockingQueue<String> outbox = new ArrayBlockingQueue<>(OUTBOX_SIZE);
 
-    private static final long NANOS_BETWEEN_PINGS = TimeUnit.SECONDS.toNanos(2);
-    private static final int LONGEST_PING_MILLIS = 1000;
-
-    // The writer thread sends pings, a connection thread hears the answer, and the game loop reads the result
-    private volatile boolean hasPlayedSincePing;
-    private volatile long pingSentAt = System.nanoTime() - NANOS_BETWEEN_PINGS;
-    private volatile boolean isWaitingForPong;
-    private volatile int pingMillis;
+    // The game loop asks and a connection thread hears the answer, so these methods are synchronized
+    private boolean isWaiting;
+    private int question;
+    private int lastAnswer;
+    private long askedAt;
+    private int pingMillis;
 
     /** Never waits. If the browser is too slow, the oldest message is dropped. */
     void send(String text) {
@@ -35,31 +38,25 @@ final class Connection {
         return outbox.take();
     }
 
-    /** The player has pressed or held something. */
-    void buttonsArrived() {
-        hasPlayedSincePing = true;
+    /** Call this when a world message carries a new question. */
+    synchronized void ask(int newQuestion, long now) {
+        // A very slow browser may still be giving this answer to an old question. Then we could not tell them apart.
+        if (isWaiting || lastAnswer == newQuestion) return;
+        isWaiting = true;
+        question = newQuestion;
+        askedAt = now;
     }
 
-    /**
-     * True if it is time to measure again. Then the caller must send a ping.
-     * We never ping a silent browser. Its automatic answer would look like a player who is still there.
-     */
-    boolean startPing(long now) {
-        if (!hasPlayedSincePing || now - pingSentAt < NANOS_BETWEEN_PINGS) return false;
-        hasPlayedSincePing = false;
-        pingSentAt = now;
-        isWaitingForPong = true;
-        return true;
+    /** The browser repeats its newest question in every message, so only the first correct one counts. */
+    synchronized void answer(int newAnswer, long now) {
+        lastAnswer = newAnswer;
+        if (!isWaiting || newAnswer != question) return;
+        isWaiting = false;
+        pingMillis = (int) Math.min(LONGEST_PING_MILLIS, TimeUnit.NANOSECONDS.toMillis(now - askedAt));
     }
 
-    /** Every browser answers a ping by itself, without any code of ours. */
-    void pongArrived(long now) {
-        if (!isWaitingForPong) return;   // nobody asked
-        isWaitingForPong = false;
-        pingMillis = (int) Math.min(LONGEST_PING_MILLIS, TimeUnit.NANOSECONDS.toMillis(now - pingSentAt));
-    }
-
-    int pingMillis() {
+    /** A message to the browser and back. 0 until the first answer. */
+    synchronized int pingMillis() {
         return pingMillis;
     }
 }

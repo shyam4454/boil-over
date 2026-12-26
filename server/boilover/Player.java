@@ -33,10 +33,13 @@ final class Player {
     int safeTicks = Fight.SAFE_TICKS;
     Weapon weapon = Weapon.DROP;
     int weaponTicks;      // time left with a weapon from an item
+    long firedByPress;    // the number of the press that fired last. See InputQueue.used()
+    int shotsOfPress;     // how many shots that press has fired so far
     int burstLeft;        // shots of the last press that are still to come
     int burstTicks;       // until the next one
     int panBlocks;        // shots from the front that the pan can still send back
     int burnTicks;        // ticks until the stove can burn it again
+    int frozenTicks;      // more than 0 while an ice cube holds it
     int knockedOutBy;     // the id of the player who boiled it over, or 0 for the stove
 
     /** A message to the browser and back, in milliseconds. Only the picture after a knock out uses it. */
@@ -53,6 +56,12 @@ final class Player {
         this.id = id;
         this.isBot = isBot;
         this.name = name;
+    }
+
+    /** Uses the buttons for one step. A frozen kettle cannot use any of them, so it also cannot shoot. */
+    void move() {
+        Movement.step(this, frozenTicks > 0 ? 0 : buttons);
+        if (frozenTicks > 0) frozenTicks--;
     }
 
     boolean isKnockedOut() {

@@ -4,8 +4,9 @@
 // what has just happened, and then make small particles. They never change the game.
 import { WIDTH, HEIGHT } from './movement.js';
 import { colourOf, OUTLINE } from './kettle.js';
-import { ITEM_LOOKS, drawToast } from './items.js';
-import { playPickUp, playBlock } from './sound.js';
+import { Blasts } from './blasts.js';
+import { ITEM_LOOKS, drawToast, drawIceCube } from './items.js';
+import { playPickUp, playBlock, playFreeze, playBurst } from './sound.js';
 
 const FULL_CIRCLE = Math.PI * 2;
 const MOST_PARTICLES = 200;   // keeps old phones fast
@@ -22,6 +23,8 @@ const LARGEST_MOVE = 100;     // in one frame. More than this is a jump to a new
 
 const TRAIL_PUFFS = 6;
 const DROP = new Path2D('M-20 0C-10 -3 -6 -12 4 -12A12 12 0 0 1 4 12C-6 12 -10 3 -20 0Z');   // round at the front
+const PEA_GREEN = '#7FD06B';
+const ICE_BLUE = '#BDEBFF';
 const DROP_SHINE = new Path2D('M-1 -6A8 8 0 0 1 10 -1A10 10 0 0 0 -1 -6Z');
 
 // How each weapon stretches the picture of a drop: [length, height]. The sizes fit those in Weapon.java.
@@ -31,7 +34,6 @@ const SHOT_SCALES = {
   HEAVY: [2.1, 2.1],
   BOUNCY: [1.1, 1.1],
   JET: [2.4, 0.6],
-  PEAS: [0.6, 0.6],
 };
 
 // A drop of boiling water in the colour of the kettle that fired it, with steam curling behind it.
@@ -41,6 +43,18 @@ export function drawShot(context, shot) {
   if (shot.weapon === 'TOAST') {
     context.rotate(shot.x * 0.03);   // it turns while it flies
     drawToast(context, 1.1);
+    context.restore();
+    return;
+  }
+  if (shot.weapon === 'FREEZE') {
+    context.rotate(shot.x * 0.02);
+    drawIceCube(context, 13);
+    context.restore();
+    return;
+  }
+  if (shot.weapon === 'PEAS') {
+    context.scale(shot.direction, 1);
+    drawPea(context);
     context.restore();
     return;
   }
@@ -67,19 +81,45 @@ export function drawShot(context, shot) {
   context.restore();
 }
 
+function drawPea(context) {
+  context.fillStyle = 'rgba(127,208,107,0.35)';   // a short green streak shows how fast it is
+  context.beginPath();
+  context.ellipse(-16, 0, 16, 5, 0, 0, FULL_CIRCLE);
+  context.fill();
+  context.fillStyle = PEA_GREEN;
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(0, 0, 9, 0, FULL_CIRCLE);
+  context.fill();
+  context.stroke();
+  context.fillStyle = '#E6FFD9';
+  context.beginPath();
+  context.arc(3, -3, 2.5, 0, FULL_CIRCLE);
+  context.fill();
+}
+
+function splashColour(shot) {
+  if (shot.weapon === 'PEAS') return PEA_GREEN;
+  if (shot.weapon === 'FREEZE') return ICE_BLUE;
+  return colourOf(shot.ownerId);
+}
+
 function randomBetween(low, high) {
   return low + Math.random() * (high - low);
 }
 
 export class Effects {
   constructor({ canShake }) {
-    this.canShake = canShake;
+    this.canShake = canShake;   // false for people who asked their device for less motion
+    this.blasts = new Blasts(blast => this.addBurst(blast));
     this.clear();
   }
 
   clear() {
     this.particles = [];
     this.texts = [];
+    this.blasts.clear();
     this.shakeLeft = 0;     // seconds
     this.lastShots = [];
     this.lastItems = [];
@@ -94,6 +134,7 @@ export class Effects {
     this.lastShots = shots;
     this.lastItems = items;
     this.lastPlayers = new Map(players.map(player => [player.id, player]));
+    this.blasts.update(seconds);
     this.moveParticles(seconds);
     this.moveTexts(seconds);
     this.shakeLeft = Math.max(0, this.shakeLeft - seconds);
@@ -124,6 +165,7 @@ export class Effects {
   }
 
   drawParticles(context) {
+    this.blasts.draw(context);
     for (const particle of this.particles) {
       const partLeft = 1 - particle.age / particle.life;
       context.globalAlpha = particle.strength * partLeft;
@@ -164,12 +206,17 @@ export class Effects {
     const hasMovedNormally = Math.abs(player.x - before.x) < LARGEST_MOVE;
     if (player.pan < before.pan && !player.knockedOut && hasMovedNormally) this.addBlock(x + player.facing * 40, y);
 
+    if (player.frozen > 0 && before.frozen === 0) this.addFreeze(x, y);
+
     const boiledOver = player.knockedOut && !before.knockedOut;
     if (!boiledOver && player.heat <= before.heat) return;
 
-    this.addFlash(x, y);
-    if (boiledOver) this.addBoilOver(x, y, colourOf(player.id));
-    else this.addSteam(x, y, 6, 90);
+    if (boiledOver) {
+      this.addBoilOver(before);
+    } else {
+      this.addFlash(x, y);
+      this.addSteam(x, y, 6, 90);
+    }
     if (boiledOver && player.knockedOutBy === myId) this.addText('+1', colourOf(myId), x, y - 60);
     if (player.id === myId) this.feelHit();
   }
@@ -178,6 +225,12 @@ export class Effects {
     this.addText('Blocked!', '#FFFFFF', x, y - 50);
     this.addDrops(x, y, 8, 300, '#FFC93C');   // sparks
     playBlock();
+  }
+
+  addFreeze(x, y) {
+    this.addText('Frozen!', ICE_BLUE, x, y - 50);
+    this.addDrops(x, y, 12, 260, ICE_BLUE);
+    playFreeze();
   }
 
   feelHit() {
@@ -207,13 +260,23 @@ export class Effects {
   }
 
   addSplash(shot) {
-    this.addDrops(shot.x, shot.y, 7, 220, colourOf(shot.ownerId));
+    this.addDrops(shot.x, shot.y, 7, 220, splashColour(shot));
     this.addSteam(shot.x, shot.y, 4, 60);
   }
 
-  addBoilOver(x, y, colour) {
-    this.addSteam(x, y, 26, 190);
-    this.addDrops(x, y, 14, 420, colour);
+  // kettle is the player just before it boiled over
+  addBoilOver(kettle) {
+    const x = kettle.x + WIDTH / 2;
+    const y = kettle.y + HEIGHT / 2;
+    if (this.canShake()) this.blasts.add(kettle, x, y);   // the steam comes after the kettle has swollen
+    else this.addBurst({ x, y, colour: colourOf(kettle.id) });
+  }
+
+  addBurst({ x, y, colour }) {
+    this.addSteam(x, y, 34, 260);
+    this.addDrops(x, y, 24, 560, colour);
+    this.addDrops(x, y, 8, 420, '#FFC93C');
+    playBurst();
   }
 
   addSteam(x, y, count, speed) {

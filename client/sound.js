@@ -42,6 +42,8 @@ function playTone({ from, to, seconds, volume, shape = 'sine', wait = 0 }) {
 const playShot = () => playTone({ from: 900, to: 250, seconds: 0.12, volume: 0.08, shape: 'triangle' });
 const playHit = () => playTone({ from: 220, to: 90, seconds: 0.2, volume: 0.2, shape: 'square' });
 const playBoilOver = () => playTone({ from: 500, to: 2200, seconds: 0.6, volume: 0.1 });   // a whistling kettle
+export const playBurst = () => playTone({ from: 190, to: 38, seconds: 0.45, volume: 0.28, shape: 'square' });
+export const playFreeze = () => playTone({ from: 2400, to: 1100, seconds: 0.35, volume: 0.1, shape: 'triangle' });
 export const playBlock = () => playTone({ from: 1500, to: 700, seconds: 0.25, volume: 0.12, shape: 'triangle' });
 export const playPickUp = () => playTone({ from: 600, to: 1200, seconds: 0.15, volume: 0.1 });
 function playWin() {
