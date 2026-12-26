@@ -27,7 +27,7 @@ class BotTest {
         int rounds = 0;
         boolean wasWon = false;
         for (int tick = 0; tick < 10 * 60 * 60; tick++) {
-            for (Bot bot : bots) bot.player.buttons = bot.chooseButtons(players, fight.stoveState());
+            for (Bot bot : bots) bot.player.buttons = bot.chooseButtons(players, fight, 1);
             for (Player player : players) if (!player.isKnockedOut()) player.move();
             fight.step(players);
             boolean isWon = fight.winner() != null;
@@ -52,7 +52,7 @@ class BotTest {
         int times = 0;
         for (int tick = 0; tick < 10 * 60 * 60; tick++) {
             List<Player> everyone = new ArrayList<>(List.of(idle));
-            everyone.addAll(bots.play(everyone, fight.stoveState()));
+            everyone.addAll(bots.play(everyone, fight));
             for (Player player : everyone) if (!player.isKnockedOut()) player.move();
             boolean wasKnockedOut = idle.isKnockedOut();
             fight.step(everyone);
@@ -75,7 +75,7 @@ class BotTest {
         for (int people = 1; people <= colours; people++) {
             List<Player> everyone = new ArrayList<>();
             for (int id = 1; id <= people; id++) everyone.add(new Player(id));
-            everyone.addAll(new Bots(BotLevel.EASY, new Random(7)).play(everyone, Stove.State.OFF));
+            everyone.addAll(new Bots(BotLevel.EASY, new Random(7)).play(everyone, new Fight(new Random(7), GameLength.POINTS_10)));
             long different = everyone.stream().map(player -> player.id % colours).distinct().count();
             assertEquals(everyone.size(), different);
         }
@@ -84,8 +84,8 @@ class BotTest {
     @Test
     void botsFillEmptyPlacesAndLeaveWhenPeopleJoin() {
         Bots bots = new Bots(BotLevel.EASY, new Random(7));
-        assertEquals(4, bots.play(List.of(new Player(1)), Stove.State.OFF).size());
-        assertEquals(3, bots.play(List.of(new Player(1), new Player(2)), Stove.State.OFF).size());
-        assertEquals(0, new Bots(BotLevel.NONE, new Random(7)).play(List.of(new Player(1)), Stove.State.OFF).size());
+        assertEquals(4, bots.play(List.of(new Player(1)), new Fight(new Random(7), GameLength.POINTS_10)).size());
+        assertEquals(3, bots.play(List.of(new Player(1), new Player(2)), new Fight(new Random(7), GameLength.POINTS_10)).size());
+        assertEquals(0, new Bots(BotLevel.NONE, new Random(7)).play(List.of(new Player(1)), new Fight(new Random(7), GameLength.POINTS_10)).size());
     }
 }

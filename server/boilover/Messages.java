@@ -18,6 +18,7 @@ final class Messages {
     /** winnerId is 0 while a round is being played. pointsToWin is 0 if the round ends after some minutes. */
     private record World(
         String type, long tick, int winnerId, int secondsToNextRound, int secondsLeft, int pointsToWin, double kitchenWidth,
+        int level, double waterUse,
         List<PlayerView> players, List<ShotView> shots, List<Item> items, String stove, List<Integer> brokenJars
     ) {
     }
@@ -67,6 +68,7 @@ final class Messages {
         String stove = fight.stoveState().name().toLowerCase(Locale.ROOT);
         return JSON.writeValueAsString(new World(
             "world", tick, winnerId, fight.secondsToNextRound(), fight.secondsLeft(), fight.pointsToWin(), fight.kitchenWidth(),
+            fight.difficulty().level(), fight.difficulty().waterUse,
             playerViews, shotViews, fight.items(), stove, fight.brokenJars()));
     }
 }

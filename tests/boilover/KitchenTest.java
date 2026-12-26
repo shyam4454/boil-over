@@ -97,7 +97,7 @@ class KitchenTest {
     void itemsAreInTheOldKitchenOnlyWhenItIsOpen() {
         Items items = new Items(new Random(7));
         assertEquals(0, itemsInOldKitchen(items));
-        items.restart(Kitchen.WORLD_WIDTH);
+        items.restart(Kitchen.WORLD_WIDTH, Difficulty.LEVEL_1);
         assertTrue(itemsInOldKitchen(items) > 0);
     }
 

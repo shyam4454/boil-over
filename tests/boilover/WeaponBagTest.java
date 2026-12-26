@@ -84,7 +84,7 @@ class WeaponBagTest {
         botPlayer.takeWeapon(Weapon.JET, 480, 0);
         botPlayer.useNormalShot();
         int buttons = 0;
-        for (int i = 0; i < 60; i++) buttons |= bot.chooseButtons(List.of(botPlayer), Stove.State.OFF);
+        for (int i = 0; i < 60; i++) buttons |= bot.chooseButtons(List.of(botPlayer), fight, 1);
         assertTrue((buttons & Fight.SWITCH) != 0);
     }
 

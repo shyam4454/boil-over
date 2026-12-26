@@ -54,6 +54,7 @@ final class Fight {
     private final Stove stove = new Stove();
     private final Jars jars;
     private long lastShotId;
+    private Difficulty difficulty = Difficulty.LEVEL_1;  // changes only between two rounds
     private double kitchenWidth = Kitchen.SMALL_WIDTH;   // changes only between two rounds
     private Player winner;     // null while a round is being played
     private int pauseTicks;
@@ -148,6 +149,10 @@ final class Fight {
 
     double kitchenWidth() {
         return kitchenWidth;
+    }
+
+    Difficulty difficulty() {
+        return difficulty;
     }
 
     Stove.State stoveState() {
@@ -358,15 +363,17 @@ final class Fight {
         target.knockedOutBy = byId;
     }
 
-    private void startNewRound(List<Player> players) {
+    /** Tests call this to get to a higher level. */
+    void startNewRound(List<Player> players) {
         winner = null;
         pauseTicks = 0;
         ticksLeft = length.ticks;
         round = round + 1;
+        difficulty = difficulty.next();
         kitchenWidth = widthFor(players);
         shots.clear();
-        items.restart(kitchenWidth);
-        stove.restart();
+        items.restart(kitchenWidth, difficulty);
+        stove.restart(difficulty);
         jars.restart();
         for (Player player : players) {
             player.score = 0;
@@ -383,6 +390,7 @@ final class Fight {
     private void putAtStart(Player player, List<Player> players) {
         player.isNew = false;
         player.kitchenWidth = kitchenWidth;
+        player.waterUse = difficulty.waterUse;
         player.x = safestStart(player, players);
         player.y = Kitchen.GROUND - Player.HEIGHT;
         player.vx = 0;

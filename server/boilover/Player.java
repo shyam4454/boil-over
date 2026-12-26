@@ -44,6 +44,7 @@ final class Player {
     int microwaveWait;    // steps until it can go through a microwave again
 
     // Changed by Fight and Items
+    double waterUse = 1;  // flying uses the normal amount of water times this. See Difficulty.
     double kitchenWidth = Kitchen.SMALL_WIDTH;   // where the right wall is
     boolean isNew = true;   // has not been given a place in the kitchen yet
     int heat;             // a normal hit adds 2. A kettle that is too hot boils over.

@@ -403,7 +403,7 @@ class FightTest {
         target.x = Kitchen.HOBS[0] + 50;
         target.heat = Fight.HEAT_TO_BOIL_OVER - 1;
         target.knockedOutBy = shooter.id;
-        for (int i = 0; i < Stove.OFF_TICKS + Stove.WARNING_TICKS - 1; i++) fight.step(players);
+        for (int i = 0; i < Difficulty.LEVEL_1.stoveOffTicks + Stove.WARNING_TICKS - 1; i++) fight.step(players);
         assertFalse(target.isKnockedOut());   // the warning does no harm
         fight.step(players);
         assertTrue(target.isKnockedOut());

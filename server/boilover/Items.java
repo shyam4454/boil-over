@@ -80,6 +80,7 @@ final class Items {
     private long lastId;
     private int ticksUntilNext = TICKS_BETWEEN_ITEMS;
     private double kitchenWidth = Kitchen.SMALL_WIDTH;
+    private double helpChance = Difficulty.LEVEL_1.helpChance;
     private final List<SpecialItem> specialItems = List.of(
         new SpecialItem(Item.Kind.FREEZE, MIDDLE_OF_FRIDGE, 0, TICKS_TO_NEXT_ICE_CUBE),
         new SpecialItem(Item.Kind.TACKS, PICTURE_SHELF, TICKS_TO_NEXT_TACKS / 2, TICKS_TO_NEXT_TACKS));
@@ -133,8 +134,9 @@ final class Items {
     }
 
     /** For a new round, in a kitchen that may be larger or smaller than before. */
-    void restart(double newKitchenWidth) {
+    void restart(double newKitchenWidth, Difficulty difficulty) {
         kitchenWidth = newKitchenWidth;
+        helpChance = difficulty.helpChance;
         clear();
     }
 
@@ -148,12 +150,19 @@ final class Items {
     void dropFromJar(double x, double shelf) {
         Place place = above(x, shelf);
         if (!isFree(place)) return;
-        Item.Kind kind = JAR_KINDS.get(random.nextInt(JAR_KINDS.size()));
+        Item.Kind kind = chooseKind(JAR_KINDS);
         items.add(new Item(++lastId, kind, place.x(), place.y()));
     }
 
+    /** In a hard round, some of the things that help become a danger. */
+    private Item.Kind chooseKind(List<Item.Kind> kinds) {
+        Item.Kind kind = kinds.get(random.nextInt(kinds.size()));
+        boolean isHelp = kind == Item.Kind.WATER || kind == Item.Kind.ICE;
+        return isHelp && random.nextDouble() >= helpChance ? Item.Kind.SODA : kind;
+    }
+
     private void addItem() {
-        Item.Kind kind = RANDOM_KINDS.get(random.nextInt(RANDOM_KINDS.size()));
+        Item.Kind kind = chooseKind(RANDOM_KINDS);
         List<Place> free = placesFor(kind).stream().filter(place -> place.x() < kitchenWidth && isFree(place)).toList();
         if (free.isEmpty()) return;   // for example, there is still bread in the toaster
         Place place = free.get(random.nextInt(free.size()));

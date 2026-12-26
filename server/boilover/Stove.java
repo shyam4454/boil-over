@@ -5,25 +5,26 @@ final class Stove {
     /** client/stove.js uses the same names, in small letters. */
     enum State { OFF, WARNING, HOT }
 
-    static final int OFF_TICKS = 10 * Room.TICKS_PER_SECOND;
     static final int WARNING_TICKS = 2 * Room.TICKS_PER_SECOND;
     static final int HOT_TICKS = 3 * Room.TICKS_PER_SECOND;
     private static final double TOUCH_HEIGHT = 12;   // feet this close to the worktop get burned
 
+    private int offTicks = Difficulty.LEVEL_1.stoveOffTicks;
     private int ticks;
 
     /** Call this once for each tick. */
     void step() {
-        ticks = (ticks + 1) % (OFF_TICKS + WARNING_TICKS + HOT_TICKS);
+        ticks = (ticks + 1) % (offTicks + WARNING_TICKS + HOT_TICKS);
     }
 
-    void restart() {
+    void restart(Difficulty difficulty) {
+        offTicks = difficulty.stoveOffTicks;
         ticks = 0;
     }
 
     State state() {
-        if (ticks < OFF_TICKS) return State.OFF;
-        if (ticks < OFF_TICKS + WARNING_TICKS) return State.WARNING;
+        if (ticks < offTicks) return State.OFF;
+        if (ticks < offTicks + WARNING_TICKS) return State.WARNING;
         return State.HOT;
     }
 

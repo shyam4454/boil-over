@@ -64,16 +64,17 @@ export class Prediction {
   }
 
   // Compares our guess with the server's answer.
-  correct(fromServer, kitchenWidth, others) {
+  correct(fromServer, { kitchenWidth, waterUse, players }) {
     const drawn = this.drawnPlayer();
     this.forgetUsedInputs(fromServer.inputsUsed);
 
     const { x, y, vx, vy, water, onGround, facing, reload, microwaveWait } = fromServer;
-    Object.assign(this.player, { x, y, vx, vy, water, onGround, facing, reload, microwaveWait, kitchenWidth });
+    Object.assign(this.player, { x, y, vx, vy, water, onGround, facing, reload, microwaveWait, kitchenWidth, waterUse });
     for (const key of Object.keys(FIGHT_DEFAULTS)) this.player[key] = fromServer[key];
     this.wasSwitching = (fromServer.buttons & SWITCH) !== 0;
     this.player.id = fromServer.id;
-    this.others = others.filter(other => !other.knockedOut).map(({ id, x, y }) => ({ id, x, y, kitchenWidth }));
+    this.others = players.filter(other => other.id !== fromServer.id && !other.knockedOut)
+      .map(({ id, x, y }) => ({ id, x, y, kitchenWidth }));
     if (!this.player.knockedOut) {
       for (const buttons of this.unusedInputs) this.move(buttons);
     }

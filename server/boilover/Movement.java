@@ -88,7 +88,7 @@ public final class Movement {
     private static void updateVerticalSpeed(Player p, boolean flying) {
         if (flying) {
             p.vy -= POWER * DT;
-            p.water -= FULL_TANK / TANK * DT;
+            p.water -= FULL_TANK / TANK * p.waterUse * DT;
             if (p.water < 0) p.water = 0;
         }
         p.vy += GRAVITY * DT;

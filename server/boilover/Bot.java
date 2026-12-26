@@ -11,11 +11,16 @@ import java.util.random.RandomGenerator;
 final class Bot {
     private static final double SHOOT_DISTANCE = 420;
     private static final double GOOD_DISTANCE = 180;      // it does not come closer than this
+    private static final double ITEM_REACH = 12;
     private static final double SAME_HEIGHT = 40;
     private static final double LOW_WATER = 25;
     private static final double ENOUGH_WATER = 85;
     private static final double DISTANCE_TO_MICROWAVE = 160;
     private static final double SPACE_ABOVE_MICROWAVE = 30;
+    private static final double ITEM_DISTANCE = 380;      // it does not go farther for an item
+    private static final double DODGE_DISTANCE = 230;
+    private static final double DODGE_HEIGHT = 60;
+    private static final double SODA_DISTANCE = 170;
     private static final double SINK_OFFSET = 60;         // the middle of the sink is right of the tap
 
     final Player player;
@@ -29,21 +34,25 @@ final class Bot {
         this.player = player;
         this.level = level;
         this.random = random;
-        this.ticksUntilThinking = random.nextInt(level.thinkTicks);   // so that bots do not all think together
+        this.ticksUntilThinking = random.nextInt(level.thinkTicks(1));   // so that bots do not all think together
     }
 
-    int chooseButtons(List<Player> others, Stove.State stove) {
+    /** skill is the level of the round, from 1. A higher one makes better choices. */
+    int chooseButtons(List<Player> others, Fight fight, int skill) {
         if (ticksUntilThinking-- > 0) return buttons;
-        ticksUntilThinking = level.thinkTicks;
+        ticksUntilThinking = level.thinkTicks(skill);
 
         if (player.water < LOW_WATER) isRefilling = true;
         if (player.water > ENOUGH_WATER) isRefilling = false;
 
         Player target = nearest(others);
+        Item item = level.fetchesItems(skill) ? nearestItem(fight.items()) : null;
         if (isRefilling) buttons = goToTap();
+        else if (item != null) buttons = moveTo(item.x(), item.y(), ITEM_REACH) | shotAt(target, skill);
         else if (target == null) buttons = 0;
-        else buttons = chase(target) | maybeShoot(target);
-        if (stove != Stove.State.OFF && Stove.isAboveHob(player)) buttons |= Movement.FLY;
+        else buttons = moveTo(target.centreX(), target.centreY(), GOOD_DISTANCE) | maybeShoot(target, skill);
+        if (fight.stoveState() != Stove.State.OFF && Stove.isAboveHob(player)) buttons |= Movement.FLY;
+        if (level.dodges(skill) && isInDanger(fight.shots())) buttons = buttons & ~Movement.DOWN | Movement.FLY;
         boolean canTakeOutWeapon = player.weapon == Weapon.DROP && !player.storedWeapons().isEmpty();
         if (canTakeOutWeapon) buttons |= Fight.SWITCH;
         return buttons;
@@ -63,6 +72,31 @@ final class Bot {
         return nearest;
     }
 
+    /** Returns null if there is none close by. */
+    private Item nearestItem(List<Item> items) {
+        Item nearest = null;
+        double shortest = ITEM_DISTANCE;
+        for (Item item : items) {
+            double distance = Math.hypot(item.x() - player.centreX(), item.y() - player.centreY());
+            if (distance < shortest) {
+                nearest = item;
+                shortest = distance;
+            }
+        }
+        return nearest;
+    }
+
+    /** A shot flies at it, or a soda can waits close by. It then flies up, over the danger. */
+    private boolean isInDanger(List<Shot> shots) {
+        for (Shot shot : shots) {
+            if (shot.owner != player && shot.weapon == Weapon.SODA && shot.isNear(player, SODA_DISTANCE)) return true;
+            double distance = (player.centreX() - shot.x) * shot.direction;   // less than 0 if it has passed
+            boolean isAtItsHeight = Math.abs(shot.y - player.centreY()) < DODGE_HEIGHT;
+            if (shot.owner != player && isAtItsHeight && distance > 0 && distance < DODGE_DISTANCE) return true;
+        }
+        return false;
+    }
+
     private int goToTap() {
         double nearestSink = Kitchen.TAPS[0] + SINK_OFFSET;
         for (double tap : Kitchen.TAPS) {
@@ -73,9 +107,9 @@ final class Bot {
         return moveTowards(nearestSink, 30) | dropFromShelf();
     }
 
-    private int chase(Player target) {
-        int chosen = moveTowards(target.centreX(), GOOD_DISTANCE);
-        double higher = player.y - target.y;   // more than 0 if the target is above us
+    private int moveTo(double x, double y, double closeEnough) {
+        int chosen = moveTowards(x, closeEnough);
+        double higher = player.centreY() - y;   // more than 0 if that place is above us
         if (higher > SAME_HEIGHT / 2) chosen |= Movement.FLY;
         else if (higher < -SAME_HEIGHT) chosen |= dropFromShelf();
         return chosen;
@@ -110,7 +144,12 @@ final class Bot {
         return isOnWorktop ? 0 : Movement.DOWN;
     }
 
-    private int maybeShoot(Player target) {
+    /** Only the shoot button, so that it does not turn away from the item that it wants. */
+    private int shotAt(Player target, int skill) {
+        return target == null ? 0 : maybeShoot(target, skill) & Movement.SHOOT;
+    }
+
+    private int maybeShoot(Player target, int skill) {
         double distance = target.centreX() - player.centreX();
         boolean isFacing = distance * player.facing > 0;
         boolean isInRange = Math.abs(distance) < SHOOT_DISTANCE
@@ -118,6 +157,6 @@ final class Bot {
         if (!isInRange) return 0;
         // A tap in the right direction turns us round before the next shot
         if (!isFacing) return distance < 0 ? Movement.LEFT : Movement.RIGHT;
-        return random.nextDouble() < level.shootChance ? Movement.SHOOT : 0;
+        return random.nextDouble() < level.shootChance(skill) ? Movement.SHOOT : 0;
     }
 }

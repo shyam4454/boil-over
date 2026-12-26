@@ -21,11 +21,11 @@ function asClock(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function goalText({ pointsToWin, secondsLeft }, playerCount) {
-  if (pointsToWin > 0) return `First to ${pointsToWin}`;
+function goalText({ pointsToWin, secondsLeft, level }, playerCount) {
+  if (pointsToWin > 0) return `Level ${level} · First to ${pointsToWin}`;
   if (secondsLeft === 0) return 'Next point wins';   // the time is up, but two players have the best score
   // The server stops the clock while you are alone
-  return playerCount > 1 ? asClock(secondsLeft) : `${asClock(secondsLeft)} waiting for friends`;
+  return playerCount > 1 ? `Level ${level} · ${asClock(secondsLeft)}` : `${asClock(secondsLeft)} waiting for friends`;
 }
 
 // The clock, or the points that win.
@@ -44,8 +44,9 @@ function knockOutMessage(players, me) {
   return shooter ? `${shooter.name} boiled you over!` : 'You boiled over!';   // the shooter may have left
 }
 
-export function showBanner(players, me, isOldKitchenNew) {
-  banner.hidden = !me.knockedOut && !isOldKitchenNew;
+// notice is a message for everybody, or ''
+export function showBanner(players, me, notice) {
+  banner.hidden = !me.knockedOut && notice === '';
   if (me.knockedOut) setText(banner, knockOutMessage(players, me));
-  else if (isOldKitchenNew) setText(banner, 'The old kitchen is open! Fly to the right');
+  else if (notice !== '') setText(banner, notice);
 }

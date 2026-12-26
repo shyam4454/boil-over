@@ -182,7 +182,7 @@ class Room {
 
         List<Player> everyone = new ArrayList<>(players.values());
         for (Player player : everyone) player.buttons = player.inputs.next();
-        everyone.addAll(bots.play(everyone, fight.stoveState()));
+        everyone.addAll(bots.play(everyone, fight));
 
         for (Player player : everyone) {
             if (!player.isKnockedOut()) player.move();

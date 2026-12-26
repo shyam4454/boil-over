@@ -9,6 +9,7 @@ import { drawStove } from './stove.js';
 import { drawClockHands } from './clock.js';
 import { demoWorld } from './demo.js';
 import { showScores, showGoal, showBanner } from './scene.js';
+import { noticeFor } from './notice.js';
 import { showResults, replayBit } from './results.js';
 import { OwnShots } from './own-shots.js';
 import { skyAt, drawRain } from './windows.js';
@@ -314,7 +315,7 @@ function receiveWorld(world) {
   recordWorld(world, net.myId);
   const me = world.players.find(player => player.id === net.myId);
   if (!me) return;
-  prediction.correct(me, world.kitchenWidth, world.players.filter(player => player !== me));
+  prediction.correct(me, world);
   myName = me.name;   // the server may have cleaned it
 }
 
@@ -327,17 +328,6 @@ function frame(now) {
   wasMenuOpen = isMenuOpen();
   if (wasMenuOpen) drawStartScreen(now, elapsed);
   else playFrame(elapsed);
-}
-
-const NOTICE_SECONDS = 4;
-let lastKitchenWidth = SMALL_KITCHEN;
-let openedAt = -NOTICE_SECONDS;
-
-// True for a few seconds after the old kitchen has opened.
-function isOldKitchenNew({ kitchenWidth }, seconds) {
-  if (kitchenWidth > lastKitchenWidth) openedAt = seconds;
-  lastKitchenWidth = kitchenWidth;
-  return kitchenWidth > SMALL_KITCHEN && seconds - openedAt < NOTICE_SECONDS;
 }
 
 function playFrame(elapsed) {
@@ -372,7 +362,7 @@ function playFrame(elapsed) {
   showWeapons(me);
   showScores(players, world.pointsToWin, me.id);
   showGoal(world, isPractising ? 0 : world.players.length);
-  showBanner(players, me, isOldKitchenNew(world, seconds));
+  showBanner(players, me, noticeFor(world, seconds));
   showResults(players, world, me.id);
   showDeathReplay(background, seconds, { isKnockedOut: me.knockedOut, isRoundOver: world.winnerId !== 0 });
   playSounds(players, world.winnerId, me);

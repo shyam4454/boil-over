@@ -22,6 +22,7 @@ class MovementTest {
                 player = new Player(1);
                 player.x = Double.parseDouble(column[11]);
                 player.kitchenWidth = Double.parseDouble(column[14]);
+                player.waterUse = Double.parseDouble(column[15]);
             }
             int buttons = Integer.parseInt(column[2]);
             if (Boolean.parseBoolean(column[12])) Movement.stepInBubble(player, buttons);

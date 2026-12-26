@@ -14,7 +14,7 @@ const LARGEST_MOVE = 300;         // between two snapshots
 const LARGEST_CLOCK_ERROR = 30;   // ticks. After a longer gap, such as a hidden page, jump.
 
 // While you are alone, or before the first message
-export const NO_WORLD = { players: [], shots: [], items: [], brokenJars: [], stove: 'off', winnerId: 0, secondsToNextRound: 0, secondsLeft: 0, pointsToWin: 0, kitchenWidth: SMALL_KITCHEN };
+export const NO_WORLD = { players: [], shots: [], items: [], brokenJars: [], stove: 'off', winnerId: 0, secondsToNextRound: 0, secondsLeft: 0, pointsToWin: 0, kitchenWidth: SMALL_KITCHEN, level: 1, waterUse: 1 };
 
 function between(start, end, part) {
   return start + (end - start) * part;

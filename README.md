@@ -31,7 +31,9 @@ Any other weapon from an item lasts 8 seconds.
 
 You can carry three special weapons. `Q`, or a tap on the weapon bar, goes to the next one, and the normal shot is always in the list. Time runs only for the weapon in your hand. A fourth weapon takes the place of the one in your hand. One press of the shoot button can never do more than two hits to the same kettle.
 
-A full tank is enough for 5 seconds of flying. The clock on the wall shows your real time.
+Each round is one level harder, the same for everybody, up to level 5: the stove gets hot more often, flying uses more water, and more of the water and ice items become soda cans. The bots think faster and shoot more, and later they also fetch items and dodge shots. A new room starts at level 1.
+
+At level 1, a full tank is enough for 5 seconds of flying. The clock on the wall shows your real time.
 
 When another player boils you over, you see the last moment on that player's screen. Every screen is a little behind the server, and this shows why a hit can look unfair. The server measures each delay with a question in its messages that the browser repeats. A WebSocket ping would be simpler, but the proxy at Render does not pass it on.
 
@@ -82,6 +84,7 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 | `client/areas.js`, `client/shelves.js` | The four areas, and the colour of the shelves in each |
 | `client/jars.js`, `client/microwave.js` | Draw the jars that are whole, and the light in the microwaves |
 | `client/windows.js`, `client/lamps.js` | Draw the sky and rain, and the swinging lamps |
+| `client/notice.js` | The message at the start of a harder round |
 | `client/spacing.js` | Slides your kettle away from others that it overlaps. The same as `Spacing.java` |
 | `client/time-travel.js` | Draws the trip through the microwaves |
 | `client/lid-blocks.js` | The picture when a lid sends a shot back |
@@ -95,6 +98,7 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 | `server/boilover/Weapon.java`, `Shot.java`, `Items.java`, `Jars.java`, `Stove.java` | What can hit you or help you |
 | `server/boilover/PlayerName.java` | Cleans the names that browsers send |
 | `server/boilover/GameLength.java` | When a round ends |
+| `server/boilover/Difficulty.java` | What gets harder at each level |
 | `server/boilover/OutgoingMessage.java` | One message for a whole room, compressed only once |
 | `server/boilover/InputQueue.java`, `Connection.java`, `MessageLimit.java`, `ClientAddress.java` | Safe hand-over between threads, and protection |
 | `config/application.properties` | The port and every limit |

@@ -66,6 +66,7 @@ export function newPlayer() {
     reload: 0,          // steps until the next shot is possible
     shotFired: false,   // true if this step fired a shot
     kitchenWidth: SMALL_KITCHEN,   // where the right wall is. The server decides.
+    waterUse: 1,        // flying uses the normal amount of water times this. The server decides.
     microwaveWait: 0,   // steps until it can go through a microwave again
   };
 }
@@ -159,7 +160,7 @@ export function step(p, buttons) {
   const flying = (buttons & FLY) !== 0 && p.water > 0;
   if (flying) {
     p.vy -= POWER * DT;
-    p.water -= 100 / TANK * DT;
+    p.water -= 100 / TANK * p.waterUse * DT;
     if (p.water < 0) p.water = 0;
   }
   p.vy += GRAVITY * DT;

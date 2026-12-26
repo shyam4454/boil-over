@@ -26,7 +26,7 @@ final class Bots {
     }
 
     /** Lets every bot choose its buttons, and returns their players. */
-    List<Player> play(List<Player> people, Stove.State stove) {
+    List<Player> play(List<Player> people, Fight fight) {
         int wanted = level == BotLevel.NONE ? 0 : Math.max(0, PLAYERS_WITH_BOTS - people.size());
         while (bots.size() > wanted) bots.removeLast();
         while (bots.size() < wanted) addBot();
@@ -35,7 +35,7 @@ final class Bots {
         for (Bot bot : bots) botPlayers.add(bot.player);
         List<Player> everyone = new ArrayList<>(people);
         everyone.addAll(botPlayers);
-        for (Bot bot : bots) bot.player.buttons = bot.chooseButtons(everyone, stove);
+        for (Bot bot : bots) bot.player.buttons = bot.chooseButtons(everyone, fight, fight.difficulty().level());
         return botPlayers;
     }
 
