@@ -28,7 +28,7 @@ class Room {
     static final int TICKS_PER_SECOND = 60;
     private static final int TICKS_PER_WORLD_MESSAGE = 3;   // 60 / 3 = 20 messages a second
     private static final int ALL_BUTTONS =
-        Movement.LEFT | Movement.RIGHT | Movement.FLY | Movement.DOWN | Movement.SHOOT | Fight.REPLAY;
+        Movement.LEFT | Movement.RIGHT | Movement.FLY | Movement.DOWN | Movement.SHOOT | Fight.REPLAY | Fight.SWITCH;
 
     /** Not a button. The browser repeats the newest question here, so that we can measure its delay. */
     static final int ANSWER = 64;

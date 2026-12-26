@@ -2,13 +2,14 @@
 //
 // The server still decides. Each world message says where you really are, and how many of your
 // presses the server has used. We start from there and play the unused presses again.
+import { switchWeapon, SWITCH } from './weapon-bag.js';
 import { step, stepInBubble, newPlayer } from './movement.js';
 
 const KEEP_ERROR = 0.85;     // the part of a visible error that is left after each step
 const LARGEST_SLIDE = 200;   // for a larger error, jump. A long slide through shelves looks worse.
 
 // Decided only by the server. We never guess these.
-const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, knockedOutBy: 0, safe: false, weapon: 'DROP', pan: 0, frozen: 0, flipped: 0, bubble: 0, blind: 0 };
+const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, knockedOutBy: 0, safe: false, weapon: 'DROP', weaponTicks: 0, weaponShots: 0, stored: [], lid: 0, frozen: 0, flipped: 0, bubble: 0, blind: 0 };
 
 export class Prediction {
   constructor() {
@@ -20,6 +21,7 @@ export class Prediction {
   start() {
     this.unusedInputs = [];
     this.inputsSent = 0;
+    this.wasSwitching = false;
     // How far the drawing is from the true position. It shrinks to nothing, which hides corrections.
     this.errorX = 0;
     this.errorY = 0;
@@ -47,6 +49,9 @@ export class Prediction {
 
   // The same as move() in Player.java. A helpless kettle cannot use its buttons.
   move(buttons) {
+    const isSwitching = (buttons & SWITCH) !== 0;
+    if (isSwitching && !this.wasSwitching) switchWeapon(this.player);   // holding the button switches only once
+    this.wasSwitching = isSwitching;
     const isHelpless = this.player.frozen > 0 || this.player.flipped > 0;
     if (this.player.bubble > 0) stepInBubble(this.player, buttons);
     else step(this.player, isHelpless ? 0 : buttons);
@@ -63,6 +68,7 @@ export class Prediction {
     const { x, y, vx, vy, water, onGround, facing, reload, microwaveWait } = fromServer;
     Object.assign(this.player, { x, y, vx, vy, water, onGround, facing, reload, microwaveWait, kitchenWidth });
     for (const key of Object.keys(FIGHT_DEFAULTS)) this.player[key] = fromServer[key];
+    this.wasSwitching = (fromServer.buttons & SWITCH) !== 0;
     if (!this.player.knockedOut) {
       for (const buttons of this.unusedInputs) this.move(buttons);
     }

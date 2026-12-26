@@ -12,9 +12,10 @@ final class Shot {
     private static final double SPEED_AFTER_SLIDING = 0.92;   // what is left after each tick on the ground
 
     final long id;
-    Player owner;     // changes when a pan sends the shot back
+    Player owner;     // changes when a lid sends the shot back
     final Weapon weapon;
     final long press;   // the browser uses these two to find its own copy of this shot
+    final PressDamage damage;   // the other shots of the same press share it
     final int part;     // 0 for the first shot of the press
     int direction;
     double x;
@@ -43,6 +44,7 @@ final class Shot {
         this.owner = owner;
         this.weapon = weapon;
         this.press = owner.firedByPress;
+        this.damage = owner.pressDamage;
         this.part = owner.shotsOfPress++;
         this.direction = owner.facing;
         this.x = owner.centreX() + direction * Player.WIDTH / 2;
@@ -147,7 +149,7 @@ final class Shot {
         return targetMovedY;
     }
 
-    /** A pan sends it back. From now on it belongs to the player with the pan. */
+    /** A pot lid sends it back. From now on it belongs to the player with the lid. */
     void sendBack(Player blocker) {
         owner = blocker;
         direction = -direction;
@@ -156,7 +158,7 @@ final class Shot {
         ticksBack = 0;   // nobody aimed this one
     }
 
-    /** Something that lies on the ground is no longer flying at anybody, so a pan cannot stop it. */
+    /** Something that lies on the ground is no longer flying at anybody, so a lid cannot stop it. */
     boolean hasLanded() {
         return hasLanded;
     }

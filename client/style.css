@@ -95,6 +95,21 @@ main { flex: 1; min-height: 0; position: relative; }
 .score-card .points { width: 56px; height: 7px; border-radius: 4px; background: rgb(255 247 227 / 0.22); overflow: hidden; }
 .score-card i { display: block; height: 100%; border-radius: 4px; }
 .score-card b { text-align: right; font-variant-numeric: tabular-nums; }
+/* The weapons that you carry. On a phone it is also the button to switch. */
+#weapons {
+  position: absolute;
+  top: 10px;
+  right: max(12px, env(safe-area-inset-right));
+  width: min(204px, 46%);
+  padding: 5px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(15 46 48 / 0.8);
+  touch-action: none;
+}
+#weapons[hidden], .menu-open #weapons { display: none; }
+#weapons canvas { display: block; width: 100%; }
+#weapons kbd { position: absolute; right: 100%; top: 50%; margin-right: 8px; transform: translateY(-50%); }
 #banner {
   top: 14%;
   left: 50%;

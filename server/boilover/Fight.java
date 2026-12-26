@@ -27,6 +27,9 @@ final class Fight {
     /** Held by a browser after its player has pressed Replay. Movement does not use it. */
     static final int REPLAY = 32;
 
+    /** Goes to the next weapon that the player carries. 64 is taken: see Room.ANSWER. */
+    static final int SWITCH = 128;
+
     /** Between the middle of a soda can and the middle of a kettle. client/soda.js draws both. */
     static final double TRIGGER_DISTANCE = 75;
     static final double BLAST_DISTANCE = 130;
@@ -77,6 +80,7 @@ final class Fight {
             else countDown(player, players);
         }
         for (Player player : players) {
+            readSwitchButton(player);
             if (player.isKnockedOut()) continue;
             if (player.shotFired) startShooting(player);
             else continueBurst(player);
@@ -89,6 +93,13 @@ final class Fight {
         stove.step();
         burnPlayers(players);
         if (length.isTimed() && winner == null) countTime(players);
+    }
+
+    /** Holding the button switches only once. */
+    private static void readSwitchButton(Player player) {
+        boolean isSwitching = (player.buttons & SWITCH) != 0;
+        if (isSwitching && !player.wasSwitching && !player.isKnockedOut()) player.switchWeapon();
+        player.wasSwitching = isSwitching;
     }
 
     /** The clock waits while somebody is alone, so that friends have time to join. */
@@ -175,7 +186,7 @@ final class Fight {
     private void countDown(Player player, List<Player> players) {
         if (player.safeTicks > 0) player.safeTicks--;
         if (player.weaponTicks > 0) player.weaponTicks--;
-        if (player.weaponTicks == 0) player.weapon = Weapon.DROP;
+        if (player.weaponTicks == 0 && player.weapon != Weapon.DROP) player.useNormalShot();
         if (player.burnTicks > 0) player.burnTicks--;
         if (player.blindTicks > 0) player.blindTicks--;
         if (!player.isKnockedOut()) return;
@@ -186,6 +197,7 @@ final class Fight {
     private void startShooting(Player player) {
         player.firedByPress = player.inputs.used();
         player.shotsOfPress = 0;
+        player.pressDamage = new PressDamage();
         fire(player);
         player.burstLeft = player.weapon.burst - 1;
         player.burstTicks = Weapon.TICKS_IN_BURST;
@@ -193,7 +205,7 @@ final class Fight {
             player.weaponShots--;
             if (player.weaponShots <= 0) player.weaponTicks = 0;
         }
-        if (player.weaponTicks == 0) player.weapon = Weapon.DROP;
+        if (player.weaponTicks == 0 && player.weapon != Weapon.DROP) player.useNormalShot();
     }
 
     private void continueBurst(Player player) {
@@ -236,7 +248,7 @@ final class Fight {
             shot.move();
             Player target = findTarget(shot, players);
             if (target != null && isBlocked(shot, target)) {
-                target.panBlocks--;
+                target.lidBlocks--;
                 shot.sendBack(target);
                 continue;
             }
@@ -285,9 +297,9 @@ final class Fight {
         return null;
     }
 
-    /** A pan protects only the side that the kettle looks at. Inside a bubble there is no space to use it. */
+    /** A pot lid protects only the side that the kettle looks at. Inside a bubble there is no space to use it. */
     private static boolean isBlocked(Shot shot, Player target) {
-        return target.panBlocks > 0 && !target.isInBubble() && !shot.hasLanded() && shot.direction == -target.facing;
+        return target.lidBlocks > 0 && !target.isInBubble() && !shot.hasLanded() && shot.direction == -target.facing;
     }
 
     private void hit(Shot shot, Player target) {
@@ -300,7 +312,7 @@ final class Fight {
         if (shot.weapon == Weapon.BUBBLE) trap(target);
         if (shot.weapon == Weapon.EGG) target.blindTicks = BLIND_TICKS;
         // Any shot at a kettle that is trapped in a bubble boils it over at once
-        int heat = wasInBubble ? HEAT_TO_BOIL_OVER : shot.weapon.heat;
+        int heat = wasInBubble ? HEAT_TO_BOIL_OVER : shot.damage.limit(target, shot.weapon.heat);
         heatUp(target, heat, shot.owner.id);
         if (target.isKnockedOut()) givePoint(shot.owner);
     }
@@ -379,10 +391,8 @@ final class Fight {
         player.shotFired = false;
         player.microwaveWait = 0;
         player.respawnTicks = 0;
-        player.weapon = Weapon.DROP;
-        player.weaponTicks = 0;
-        player.burstLeft = 0;
-        player.panBlocks = 0;
+        player.loseAllWeapons();
+        player.lidBlocks = 0;
         player.frozenTicks = 0;
         player.flippedTicks = 0;
         player.bubbleTicks = 0;

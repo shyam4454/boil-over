@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -17,7 +19,8 @@ class WeaponTest {
         String json = file.substring(file.indexOf('{', file.indexOf("WEAPONS")), file.lastIndexOf('}') + 1);
         JsonNode weapons = JsonMapper.builder().build().readTree(json);
 
-        assertEquals(Weapon.values().length, weapons.size());
+        // The order matters too, because the switch button goes through the weapons in this order
+        assertEquals(Arrays.stream(Weapon.values()).map(Weapon::name).toList(), List.copyOf(weapons.propertyNames()));
         for (Weapon weapon : Weapon.values()) {
             JsonNode inBrowser = weapons.get(weapon.name());
             assertEquals(weapon.speed, inBrowser.get("speed").asDouble(), weapon.name());

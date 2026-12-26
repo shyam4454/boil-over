@@ -105,6 +105,7 @@ export class OwnShots {
   step(me, press, others) {
     if (me.knockedOut || me.frozen > 0 || me.flipped > 0 || me.bubble > 0) this.burst = null;
     else if (me.blind > 0) this.burst = null;   // only the server knows where a misfire goes
+    else if (this.burst && this.burst.weapon !== me.weapon && !me.shotFired) this.burst = null;   // another weapon now
     else if (me.shotFired) this.startShooting(me, press);
     else this.continueBurst(me);
 

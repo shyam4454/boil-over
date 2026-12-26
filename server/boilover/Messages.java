@@ -26,14 +26,14 @@ final class Messages {
         int id, String name, boolean bot,
         double x, double y, double vx, double vy, double water, boolean onGround, int facing, int reload, int microwaveWait,
         int buttons, long inputsUsed,
-        int heat, int score, boolean knockedOut, int knockedOutBy, boolean safe, Weapon weapon, int pan, int frozen, int flipped, int bubble, int blind, int ping
+        int heat, int score, boolean knockedOut, int knockedOutBy, boolean safe, Weapon weapon, int weaponTicks, int weaponShots, List<StoredWeapon> stored, int lid, int frozen, int flipped, int bubble, int blind, int ping
     ) {
         static PlayerView of(Player p) {
             return new PlayerView(
                 p.id, p.name, p.isBot,
                 p.x, p.y, p.vx, p.vy, p.water, p.onGround, p.facing, p.reload, p.microwaveWait,
                 p.buttons, p.inputs.used(),
-                p.heat, p.score, p.isKnockedOut(), p.knockedOutBy, p.isSafe(), p.weapon, p.panBlocks, p.frozenTicks, p.flippedTicks, p.bubbleTicks, p.blindTicks, p.pingMillis);
+                p.heat, p.score, p.isKnockedOut(), p.knockedOutBy, p.isSafe(), p.weapon, p.weaponTicks, p.weaponShots, p.storedWeapons(), p.lidBlocks, p.frozenTicks, p.flippedTicks, p.bubbleTicks, p.blindTicks, p.pingMillis);
         }
     }
 

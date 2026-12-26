@@ -174,7 +174,7 @@ class FightTest {
         assertEquals(0, shooter.flippedTicks);       // your own soap does nothing to you
 
         place(target, soap.x - Player.WIDTH / 2);
-        target.panBlocks = 1;
+        target.lidBlocks = 1;
         target.facing = -1;                          // a pan does not help against something on the ground
         fight.step(players);
         assertEquals(Fight.FLIP_TICKS, target.flippedTicks);
@@ -220,7 +220,7 @@ class FightTest {
     @Test
     void oneShotBoilsATrappedKettleOverEvenWithAPan() {
         trapTarget();
-        target.panBlocks = 4;
+        target.lidBlocks = 4;
         target.facing = -1;
         shooter.weapon = Weapon.PEAS;   // the weakest one
         shootAndWait();
@@ -335,22 +335,22 @@ class FightTest {
     }
 
     @Test
-    void aPanSendsAShotFromTheFrontBack() {
-        target.panBlocks = 1;
+    void aLidSendsAShotFromTheFrontBack() {
+        target.lidBlocks = 1;
         target.facing = -1;   // looks at the shooter
         shootAndWait();
         assertEquals(0, target.heat);
-        assertEquals(0, target.panBlocks);
+        assertEquals(0, target.lidBlocks);
         assertEquals(Fight.HEAT_PER_HIT, shooter.heat);
     }
 
     @Test
-    void aPanDoesNotProtectTheBack() {
-        target.panBlocks = 1;
+    void aLidDoesNotProtectTheBack() {
+        target.lidBlocks = 1;
         target.facing = 1;
         shootAndWait();
         assertEquals(Fight.HEAT_PER_HIT, target.heat);
-        assertEquals(1, target.panBlocks);
+        assertEquals(1, target.lidBlocks);
     }
 
     @Test

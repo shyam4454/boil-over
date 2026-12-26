@@ -71,9 +71,11 @@ export function playSplat() {
   playTone({ from: 1500, to: 700, seconds: 0.05, volume: 0.16, shape: 'square' });
   playTone({ from: 320, to: 70, seconds: 0.25, volume: 0.24, shape: 'triangle', wait: 0.04 });
 }
+// Down into the past, up again, and a ding
 export function playMicrowave() {
-  playTone({ from: 300, to: 900, seconds: 0.18, volume: 0.1 });
-  playTone({ from: 1975, to: 1970, seconds: 0.7, volume: 0.13, wait: 0.15 });   // ding
+  playTone({ from: 900, to: 120, seconds: 0.25, volume: 0.1 });
+  playTone({ from: 120, to: 900, seconds: 0.25, volume: 0.1, wait: 0.25 });
+  playTone({ from: 1975, to: 1970, seconds: 0.7, volume: 0.13, wait: 0.5 });
 }
 export const playSlip = () => playTone({ from: 350, to: 1300, seconds: 0.35, volume: 0.13 });
 export const playPickUp = () => playTone({ from: 600, to: 1200, seconds: 0.15, volume: 0.1 });

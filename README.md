@@ -25,9 +25,11 @@ The kitchen has three areas. An old, vintage kitchen opens as a fourth one when 
 | Bubble gun | Two bubbles. They do no harm, but a kettle that is hit floats to the ceiling for 3 seconds and can only steer slowly. Any other shot then boils it over at once |
 | Eggs | Two of them. Each is half a hit, and it covers the eyes for 4 seconds. Shots of that kettle then go a wrong way |
 | Soda can | A mine. You have 20 seconds to throw it. After a second on the ground it blinks, and then it boils over every kettle that comes near, also yours. It waits for 30 seconds |
-| Pan | Found on the pan rails. Sends four shots from the front back. It does not protect your back |
+| Pot lid | Found on the pan rails. A shield. Sends four shots from the front back. It does not protect your back |
 
 Any other weapon from an item lasts 8 seconds.
+
+You can carry three special weapons. `Q`, or a tap on the weapon bar, goes to the next one, and the normal shot is always in the list. Time runs only for the weapon in your hand. A fourth weapon takes the place of the one in your hand. One press of the shoot button can never do more than two hits to the same kettle.
 
 A full tank is enough for 5 seconds of flying. The clock on the wall shows your real time.
 
@@ -74,12 +76,14 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 | `client/tap-water.js` | Draws the water while a kettle fills up |
 | `client/death-replay.js` | Shows the last moment before you boiled over, as the shooter saw it |
 | `client/items.js`, `client/stove.js`, `client/clock.js` | Draw the items, the hot hobs and the real time on the clock |
-| `client/soda.js`, `client/egg.js`, `client/pan.js`, `client/ice.js` | Draw these items, and what they do to a kettle |
+| `client/weapon-bag.js`, `client/weapon-bar.js` | The weapons that you carry: the rule and the bar |
+| `client/soda.js`, `client/egg.js`, `client/lid.js`, `client/ice.js` | Draw these items, and what they do to a kettle |
 | `client/old-kitchen.js` | Draws the fourth area |
-| `client/areas.js`, `client/shelves.js` | The four areas, and the kind of shelf in each |
+| `client/areas.js`, `client/shelves.js` | The four areas, and the colour of the shelves in each |
 | `client/jars.js`, `client/microwave.js` | Draw the jars that are whole, and the light in the microwaves |
-| `client/windows.js`, `client/lamps.js`, `client/mikki.js` | Draw the sky and rain, the swinging lamps and the dog that walks past |
-| `client/pan-blocks.js` | The picture when a pan sends a shot back |
+| `client/windows.js`, `client/lamps.js` | Draw the sky and rain, and the swinging lamps |
+| `client/time-travel.js` | Draws the trip through the microwaves |
+| `client/lid-blocks.js` | The picture when a lid sends a shot back |
 | `client/kitchen.js`, `client/decorations.js`, `client/draw.js` | Draw the background once |
 | `client/menu.js`, `client/name.js`, `client/demo.js` | Start screen, your name, and the small fight behind it |
 | `client/scene.js`, `client/results.js`, `client/sound.js` | Scores, the Replay panel and sound |
@@ -99,9 +103,9 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 
 Browser to server, 60 times a second: the numbers of the held buttons, added together.
 
-| Button | Left | Right | Fly | Down | Shoot | Replay |
-| --- | --- | --- | --- | --- | --- | --- |
-| Number | 1 | 2 | 4 | 8 | 16 | 32 |
+| Button | Left | Right | Fly | Down | Shoot | Replay | Next weapon |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Number | 1 | 2 | 4 | 8 | 16 | 32 | 128 |
 
 So flying right is `6`. The browser also adds `64` while the question of the server is 1. This is how the server measures the delay. The room and your name are in the address, for example `/play?room=K7RMW2QX&name=Whistler`. The server answers once with `{"type":"welcome","id":2,"key":"..."}`, and then 20 times a second with a `world` message: the tick, the winner of the round, the seconds until the next round, the seconds left or the points that win, all players, shots and items, the state of the stove, and the numbers of the broken jars. For each player, `inputsUsed` says how many of its messages the server has used. Each shot says which `press` fired it, so the browser can match it with the copy that it already drew. The last message about a shot that hits says who was hit (`hitId`), so that every screen draws it up to the kettle.
 

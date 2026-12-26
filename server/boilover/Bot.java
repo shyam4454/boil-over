@@ -44,6 +44,8 @@ final class Bot {
         else if (target == null) buttons = 0;
         else buttons = chase(target) | maybeShoot(target);
         if (stove != Stove.State.OFF && Stove.isAboveHob(player)) buttons |= Movement.FLY;
+        boolean canTakeOutWeapon = player.weapon == Weapon.DROP && !player.storedWeapons().isEmpty();
+        if (canTakeOutWeapon) buttons |= Fight.SWITCH;
         return buttons;
     }
 

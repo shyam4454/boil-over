@@ -91,12 +91,12 @@ function chosenName() {
 }
 
 // The game calls this once, with what to do for each choice:
-// joinRoom(code, name), practise(name) and endGame().
-export function startMenu({ joinRoom, practise, endGame }) {
+// joinRoom(code, name, { isPractising }), practiseOffline(name) and endGame().
+export function startMenu({ joinRoom, practiseOffline, endGame }) {
   function enter(code) {
     closeMenu();
     inviteButton.hidden = false;
-    joinRoom(code, chosenName());
+    joinRoom(code, chosenName(), { isPractising: false });
   }
 
   function setButtonsDisabled(isDisabled) {
@@ -117,6 +117,22 @@ export function startMenu({ joinRoom, practise, endGame }) {
     }
   }
 
+  // The server makes the items, so you practise in a room of your own. Nobody else gets its address.
+  async function practiseInOwnRoom() {
+    setButtonsDisabled(true);
+    try {
+      const code = await createRoom('NONE', lengthBox.value);
+      closeMenu();
+      joinRoom(code, chosenName(), { isPractising: true });
+    } catch (error) {
+      console.error('Could not create a room, so there are no items', error);
+      closeMenu();
+      practiseOffline(chosenName());
+    } finally {
+      setButtonsDisabled(false);
+    }
+  }
+
   // The main button, or Enter in the name box
   startForm.addEventListener('submit', event => {
     event.preventDefault();   // do not load the page again
@@ -126,10 +142,7 @@ export function startMenu({ joinRoom, practise, endGame }) {
   });
   easyButton.addEventListener('click', () => createAndEnter('EASY'));
   normalButton.addEventListener('click', () => createAndEnter('NORMAL'));
-  practiseButton.addEventListener('click', () => {
-    closeMenu();
-    practise(chosenName());
-  });
+  practiseButton.addEventListener('click', practiseInOwnRoom);
   inviteButton.addEventListener('click', copyInviteLink);
   endButton.addEventListener('click', () => {
     endGame();

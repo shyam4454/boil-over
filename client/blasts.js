@@ -149,7 +149,7 @@ export class Blasts {
     const isIce = kettle.frozen > 0;
     this.list.push({
       isIce, icePieces: isIce ? makeIcePieces() : [],
-      kettle: { ...kettle, knockedOut: false, safe: false, flipped: 0, bubble: 0, blind: 0, pan: 0, weapon: 'DROP', buttons: 0 },
+      kettle: { ...kettle, knockedOut: false, safe: false, flipped: 0, bubble: 0, blind: 0, lid: 0, weapon: 'DROP', buttons: 0 },
       x, y, colour: colourOf(kettle.id), lidSpeedX: (Math.random() - 0.5) * 300, age: 0, hasBurst: false,
     });
   }

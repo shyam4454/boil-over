@@ -6,7 +6,7 @@ record Item(long id, Kind kind, double x, double y) {
     enum Kind {
         WATER(null),
         ICE(null),
-        PAN(null),
+        LID(null),
         TRIPLE(Weapon.TRIPLE),
         HEAVY(Weapon.HEAVY),
         BOUNCY(Weapon.BOUNCY),

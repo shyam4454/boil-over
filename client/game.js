@@ -12,9 +12,10 @@ import { showScores, showGoal, showBanner } from './scene.js';
 import { showResults, replayBit } from './results.js';
 import { OwnShots } from './own-shots.js';
 import { skyAt, drawRain } from './windows.js';
-import { drawMikki } from './mikki.js';
 import { drawJars } from './jars.js';
 import { drawMicrowaveLight } from './microwave.js';
+import { SWITCH } from './weapon-bag.js';
+import { showWeapons, switchBit } from './weapon-bar.js';
 import { drawTapWater } from './tap-water.js';
 import { recordWorld, showDeathReplay, forgetDeaths } from './death-replay.js';
 import { net, connect, disconnect, sendButtons } from './net.js';
@@ -35,6 +36,7 @@ const BUTTON_FOR_KEY = {
   KeyD: RIGHT, ArrowRight: RIGHT,
   KeyW: FLY, ArrowUp: FLY, Space: FLY,
   KeyS: DOWN, ArrowDown: DOWN,
+  KeyQ: SWITCH,
   KeyF: SHOOT, KeyJ: SHOOT, Enter: SHOOT,
 };
 
@@ -106,7 +108,7 @@ addEventListener('pointercancel', endPointer);
 
 // Returns all held buttons as one number. Each button is one bit, and |= switches it on.
 function readButtons() {
-  let buttons = replayBit();
+  let buttons = replayBit() | switchBit();
   for (const key of heldKeys) buttons |= BUTTON_FOR_KEY[key];
   if (thumb) {
     const movedX = thumb.x - thumb.startX;
@@ -191,7 +193,6 @@ function drawBackground({ brokenJars, kitchenWidth }) {
   context.setTransform(scale, 0, 0, scale, offsetX, offsetY);
   if (!prefersStillPicture.matches) {
     drawRain(context, now, { left: cameraX, right: cameraX + canvas.width / scale });
-    drawMikki(context, now, kitchenWidth);
   }
   drawClockHands(context, now);
   effects.lamps.draw(context);
@@ -200,8 +201,13 @@ function drawBackground({ brokenJars, kitchenWidth }) {
 
 // labelOf(player) returns { name, nameColour }
 function drawThings(players, shots, labelOf) {
+  effects.timeTravel.draw(context);
   effects.drawShots(context, shots);
-  for (const player of players) drawKettle(context, player, { ...labelOf(player), panSwing: effects.panSwingOf(player.id), hurt: effects.hurtOf(player.id) });
+  for (const player of players) {
+    const lidPush = effects.lidPushOf(player.id);
+    const size = effects.timeTravel.sizeOf(player.id);
+    drawKettle(context, player, { ...labelOf(player), lidPush, size });
+  }
   effects.drawParticles(context);
   effects.drawTexts(context);
 }
@@ -234,7 +240,7 @@ function drawStartScreen(now, elapsed) {
 
 function statusMessage(playerCount) {
   switch (net.status) {
-    case 'online': return `Online, ${playerCount} playing`;
+    case 'online': return isPractising ? 'Practising alone' : `Online, ${playerCount} playing`;
     case 'connecting': return 'Joining';
     case 'lost': return 'Connection lost. Trying again';
     default: return 'Playing alone';
@@ -262,6 +268,7 @@ const effects = new Effects({ canShake: () => !prefersStillPicture.matches });
 let lastFrameTime = 0;
 let wasMenuOpen = false;
 let myName = '';
+let isPractising = false;   // alone in a room, so there is nobody to wait for
 let unusedTime = 0;   // seconds that have passed but have not been played yet
 
 function runStep() {
@@ -277,7 +284,7 @@ function runStep() {
 
 // What a hit does to you is shown at the same late moment as the shot that hit you.
 // Otherwise you would lose heat before the shot reaches you.
-const SHOWN_LATE = ['heat', 'knockedOut', 'knockedOutBy', 'frozen', 'flipped', 'bubble', 'blind', 'pan'];
+const SHOWN_LATE = ['heat', 'knockedOut', 'knockedOutBy', 'frozen', 'flipped', 'bubble', 'blind', 'lid'];
 
 function showHitsLate(me, world) {
   const lateMe = world.players.find(player => player.id === me.id);
@@ -354,6 +361,7 @@ function playFrame(elapsed) {
   drawMicrowaveLight(context, me.microwaveWait, seconds);
   drawStove(context, world.stove, seconds);
   drawItems(context, world.items, seconds);
+  effects.timeTravel.drawTunnel(context, { x: cameraX, width: canvas.width / scale, height: WORLD_HEIGHT });
   drawThings(players, shots, player => ({
     name: player.name,
     nameColour: player === me ? MY_NAME_COLOUR : NAME_COLOUR,
@@ -361,8 +369,9 @@ function playFrame(elapsed) {
   drawTapWater(context, players, seconds);
   drawArrows(context, others, { x: cameraX, width: canvas.width / scale });
   drawHeader(players, me);
+  showWeapons(me);
   showScores(players, world.pointsToWin, me.id);
-  showGoal(world, world.players.length);
+  showGoal(world, isPractising ? 0 : world.players.length);
   showBanner(players, me, isOldKitchenNew(world, seconds));
   showResults(players, world, me.id);
   showDeathReplay(background, seconds, { isKnockedOut: me.knockedOut, isRoundOver: world.winnerId !== 0 });
@@ -371,11 +380,12 @@ function playFrame(elapsed) {
 
 new ResizeObserver(resize).observe(canvas);
 startMenu({
-  joinRoom(roomCode, name) {
+  joinRoom(roomCode, name, options) {
     myName = name;
+    isPractising = options.isPractising;
     connect(roomCode, name, { onWelcome: startOnline, onWorld: receiveWorld, onRefused: showRefused });
   },
-  practise(name) {
+  practiseOffline(name) {
     myName = name;
     prediction.start();
     ownShots.clear();

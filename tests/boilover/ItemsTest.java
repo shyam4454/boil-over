@@ -31,7 +31,7 @@ class ItemsTest {
             items.clear();
             for (int i = 0; i < Items.MOST_ITEMS; i++) waitForNextItem(List.of());
             for (Item item : items.all()) {
-                if (item.kind() == Item.Kind.PAN) panPlaces.add(item.x());
+                if (item.kind() == Item.Kind.LID) panPlaces.add(item.x());
                 if (item.kind() == Item.Kind.TOAST) toastPlaces.add(item.x());
             }
         }

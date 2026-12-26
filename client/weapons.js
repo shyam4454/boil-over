@@ -8,7 +8,7 @@ export const WEAPONS = {
   "JET": { "speed": 1700, "radius": 7, "lifeTicks": 40, "gravity": 0, "landing": "STOPS", "burst": 1, "startSpeedsY": [0] },
   "PEAS": { "speed": 900, "radius": 7, "lifeTicks": 40, "gravity": 0, "landing": "STOPS", "burst": 3, "startSpeedsY": [0] },
   "GRAPES": { "speed": 760, "radius": 8, "lifeTicks": 46, "gravity": 700, "landing": "STOPS", "burst": 1, "startSpeedsY": [-330, -220, -110, 0, 110] },
-  "TOAST": { "speed": 420, "radius": 15, "lifeTicks": 100, "gravity": 1300, "landing": "STOPS", "burst": 1, "startSpeedsY": [-700, -480] },
+  "TOAST": { "speed": 420, "radius": 15, "lifeTicks": 100, "gravity": 1300, "landing": "STOPS", "burst": 1, "startSpeedsY": [-700, -330] },
   "FREEZE": { "speed": 700, "radius": 13, "lifeTicks": 44, "gravity": 0, "landing": "STOPS", "burst": 1, "startSpeedsY": [0] },
   "SOAP": { "speed": 420, "radius": 14, "lifeTicks": 600, "gravity": 1100, "landing": "SLIDES", "burst": 1, "startSpeedsY": [-200] },
   "BUBBLE": { "speed": 430, "radius": 20, "lifeTicks": 75, "gravity": -100, "landing": "STOPS", "burst": 1, "startSpeedsY": [0] },

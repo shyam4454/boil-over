@@ -139,7 +139,7 @@ class RoomTest {
         Connection connection = new Connection();
         join(connection);
         connection.takeMessage();   // the welcome
-        for (String bad : new String[] {"hello", "", "-1", "128", "1.5", "99999999999"}) room.receive(connection, bad);
+        for (String bad : new String[] {"hello", "", "-1", "256", "1.5", "99999999999"}) room.receive(connection, bad);
         for (int i = 0; i < 3; i++) room.tick();
         String world = connection.takeMessage().text();
         assertTrue(world.contains("\"x\":100.0"), world);

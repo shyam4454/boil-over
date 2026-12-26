@@ -1,5 +1,10 @@
 package boilover;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * One kettle, for a person or a bot. Only the game loop may change it.
  * Connection threads may only add to inputs.
@@ -7,6 +12,9 @@ package boilover;
 final class Player {
     static final double WIDTH = 48;
     static final double HEIGHT = 48;
+
+    /** Special weapons that one player can carry, with the one in hand. */
+    static final int MOST_WEAPONS = 3;
 
     /** The same as DELAY in client/snapshots.js. */
     private static final int DRAWING_DELAY = 6;
@@ -35,7 +43,7 @@ final class Player {
     boolean shotFired;    // true if the last step fired a shot
     int microwaveWait;    // steps until it can go through a microwave again
 
-    // Changed by Fight
+    // Changed by Fight and Items
     double kitchenWidth = Kitchen.SMALL_WIDTH;   // where the right wall is
     boolean isNew = true;   // has not been given a place in the kitchen yet
     int heat;             // a normal hit adds 2. A kettle that is too hot boils over.
@@ -43,13 +51,15 @@ final class Player {
     int respawnTicks;     // more than 0 while knocked out
     int safeTicks = Fight.SAFE_TICKS;
     Weapon weapon = Weapon.DROP;
-    int weaponTicks;      // time left with a weapon from an item
+    int weaponTicks;      // time left with the weapon in hand. The others wait.
     int weaponShots;      // shots left, for a weapon that gives only a few
     long firedByPress;    // the number of the press that fired last. See InputQueue.used()
     int shotsOfPress;     // how many shots that press has fired so far
+    PressDamage pressDamage = new PressDamage();   // of the last press
+    boolean wasSwitching; // held the switch button in the last tick
     int burstLeft;        // shots of the last press that are still to come
     int burstTicks;       // until the next one
-    int panBlocks;        // shots from the front that the pan can still send back
+    int lidBlocks;        // shots from the front that the lid can still send back
     int burnTicks;        // ticks until the stove can burn it again
     int frozenTicks;      // more than 0 while an ice cube holds it
     int flippedTicks;     // more than 0 while it lies on its lid after slipping on soap
@@ -64,6 +74,9 @@ final class Player {
     private final double[] pastX = new double[PLACES_REMEMBERED + 1];
     private final double[] pastY = new double[PLACES_REMEMBERED + 1];
     private int newestPlace;
+
+    /** Special weapons that are not in hand, oldest first. The normal shot is always there, so it is not in here. */
+    private final Map<Weapon, StoredWeapon> storedWeapons = new LinkedHashMap<>();
 
     /** The buttons used in the last step. */
     int buttons;
@@ -97,6 +110,54 @@ final class Player {
         newestPlace = (newestPlace + 1) % pastX.length;
         pastX[newestPlace] = x;
         pastY[newestPlace] = y;
+    }
+
+    /** Puts a new weapon in hand. If there is no space, it takes the place of the one in hand, or else the oldest. */
+    void takeWeapon(Weapon newWeapon, int ticks, int shots) {
+        storedWeapons.remove(newWeapon);   // the same one again only gets its time and shots back
+        boolean hasSpace = storedWeapons.size() < MOST_WEAPONS - 1;
+        if (weapon != newWeapon && hasSpace) storeWeaponInHand();
+        if (storedWeapons.size() == MOST_WEAPONS) storedWeapons.remove(storedWeapons.keySet().iterator().next());
+        hold(newWeapon, ticks, shots);
+    }
+
+    /** Goes round through everything that it carries, in the order of Weapon. client/weapon-bag.js does the same. */
+    void switchWeapon() {
+        if (storedWeapons.isEmpty() && weapon == Weapon.DROP) return;
+        storeWeaponInHand();
+        Weapon next = storedWeapons.keySet().stream()
+            .filter(other -> other.ordinal() > weapon.ordinal())
+            .min(Comparator.naturalOrder()).orElse(Weapon.DROP);
+        if (next == Weapon.DROP) {
+            useNormalShot();
+            return;
+        }
+        StoredWeapon stored = storedWeapons.remove(next);
+        hold(next, stored.ticks(), stored.shots());
+    }
+
+    private void storeWeaponInHand() {
+        if (weapon != Weapon.DROP) storedWeapons.put(weapon, new StoredWeapon(weapon, weaponTicks, weaponShots));
+    }
+
+    private void hold(Weapon newWeapon, int ticks, int shots) {
+        weapon = newWeapon;
+        weaponTicks = ticks;
+        weaponShots = shots;
+        burstLeft = 0;   // the rest of a burst belongs to the old weapon
+    }
+
+    void useNormalShot() {
+        hold(Weapon.DROP, 0, 0);
+    }
+
+    void loseAllWeapons() {
+        storedWeapons.clear();
+        useNormalShot();
+    }
+
+    List<StoredWeapon> storedWeapons() {
+        return List.copyOf(storedWeapons.values());
     }
 
     /** ticks must not be more than PLACES_REMEMBERED. */

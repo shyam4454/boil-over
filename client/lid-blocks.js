@@ -1,6 +1,6 @@
-// The picture when a pan sends a shot back: the pan swings, a star flashes and sparks fly forward.
+// The picture when a lid sends a shot back: the lid is pushed forward, a star flashes and sparks fly forward.
 //
-// The server decides what a pan blocks. This only shows it.
+// The server decides what a lid blocks. This only shows it.
 
 const SECONDS = 0.35;
 const STAR_POINTS = 8;
@@ -19,7 +19,7 @@ function drawStar(context, radius, colour) {
   context.fill();
 }
 
-// Two curved waves that leave the pan in the direction of the returned shot
+// Two curved waves that leave the lid in the direction of the returned shot
 function drawWaves(context, part) {
   context.strokeStyle = '#FFFFFF';
   context.lineWidth = 7 * (1 - part);
@@ -46,7 +46,7 @@ function drawSparks(context, part) {
   context.stroke();
 }
 
-export class PanBlocks {
+export class LidBlocks {
   constructor() {
     this.clear();
   }
@@ -66,8 +66,8 @@ export class PanBlocks {
     this.list = this.list.filter(block => block.age < SECONDS);
   }
 
-  // How far the pan of this player has swung: 1 at the hit, then down to 0.
-  swingOf(playerId) {
+  // How far the lid of this player is pushed forward: 1 at the hit, then down to 0.
+  pushOf(playerId) {
     const block = this.list.find(({ playerId: id }) => id === playerId);
     return block ? (1 - block.age / SECONDS) ** 2 : 0;
   }

@@ -4,11 +4,12 @@
 // what has just happened, and then make small particles. They never change the game.
 import { SodaBlasts, drawPlacedCan } from './soda.js';
 import { Lamps } from './lamps.js';
+import { TimeTravel } from './time-travel.js';
 import { JARS } from './jars.js';
 import { WIDTH, HEIGHT } from './movement.js';
 import { colourOf, OUTLINE } from './kettle.js';
 import { Blasts } from './blasts.js';
-import { PanBlocks } from './pan-blocks.js';
+import { LidBlocks } from './lid-blocks.js';
 import { ITEM_LOOKS, drawToast, drawSoap, drawTack, drawGrape, drawBubble } from './items.js';
 import { drawIceCube } from './ice.js';
 import { drawEgg } from './egg.js';
@@ -39,7 +40,6 @@ const PEA_GREEN = '#7FD06B';
 const GRAPE_VIOLET = '#8E4FC4';
 const ICE_BLUE = '#BDEBFF';
 const SOAP_PINK = '#FFD3E4';
-const HURT_SECONDS = 0.45;
 const HURT_RED = '#FF6A4D';
 const STRONG_HIT = 4;        // heat, which is two normal hits
 const EGG_YELLOW = '#FFC21F';
@@ -221,9 +221,10 @@ export class Effects {
   constructor({ canShake, isSilent = false }) {
     this.isSilent = isSilent;
     this.canShake = canShake;   // false for people who asked their device for less motion
-    this.panBlocks = new PanBlocks();
+    this.lidBlocks = new LidBlocks();
     this.lamps = new Lamps();
     this.sodaBlasts = new SodaBlasts();
+    this.timeTravel = new TimeTravel(() => this.canShake());
     this.blasts = new Blasts(blast => this.addBurst(blast));
     this.clear();
   }
@@ -232,11 +233,11 @@ export class Effects {
     this.particles = [];
     this.texts = [];
     this.blasts.clear();
-    this.panBlocks.clear();
+    this.lidBlocks.clear();
     this.lamps.clear();
     this.sodaBlasts.clear();
     this.burstCanIds = new Set();
-    this.hurtTimes = new Map();     // the key is the player id, the value is the seconds left
+    this.timeTravel.clear();
     this.shakeLeft = 0;     // seconds
     this.lastShots = [];
     this.lastItems = [];
@@ -255,10 +256,10 @@ export class Effects {
     this.lastItems = items;
     this.lastPlayers = new Map(players.map(player => [player.id, player]));
     this.blasts.update(seconds);
-    this.panBlocks.update(seconds);
+    this.lidBlocks.update(seconds);
     this.lamps.update(seconds);
     this.sodaBlasts.update(seconds);
-    for (const [id, left] of this.hurtTimes) this.hurtTimes.set(id, Math.max(0, left - seconds));
+    this.timeTravel.update(seconds);
     this.moveParticles(seconds);
     this.moveTexts(seconds);
     this.shakeLeft = Math.max(0, this.shakeLeft - seconds);
@@ -276,13 +277,8 @@ export class Effects {
     return { x: randomBetween(-strength, strength), y: randomBetween(-strength, strength) };
   }
 
-  panSwingOf(playerId) {
-    return this.panBlocks.swingOf(playerId);
-  }
-
-  // 1 at the moment of a hit, then down to 0
-  hurtOf(playerId) {
-    return (this.hurtTimes.get(playerId) ?? 0) / HURT_SECONDS;
+  lidPushOf(playerId) {
+    return this.lidBlocks.pushOf(playerId);
   }
 
   drawTexts(context) {
@@ -302,7 +298,7 @@ export class Effects {
   drawParticles(context) {
     this.sodaBlasts.draw(context);
     this.blasts.draw(context);
-    this.panBlocks.draw(context);
+    this.lidBlocks.draw(context);
     for (const particle of this.particles) {
       const partLeft = 1 - particle.age / particle.life;
       context.globalAlpha = particle.strength * partLeft;
@@ -375,9 +371,9 @@ export class Effects {
     const x = player.x + WIDTH / 2;
     const y = player.y + HEIGHT / 2;
     const hasMovedNormally = Math.abs(player.x - before.x) < LARGEST_MOVE;
-    if (player.pan < before.pan && !player.knockedOut && hasMovedNormally) this.addBlock(player, x + player.facing * 48, y);
+    if (player.lid < before.lid && !player.knockedOut && hasMovedNormally) this.addBlock(player, x + player.facing * 48, y);
 
-    if (player.microwaveWait > 0 && before.microwaveWait === 0) this.addMicrowaveTrip(before, player);
+    if (player.microwaveWait > 0 && before.microwaveWait === 0) this.addMicrowaveTrip(before, player, player.id === myId);
     if (player.frozen > 0 && before.frozen === 0) this.addFreeze(x, y);
     if (player.blind > before.blind) this.addSplat(x, y);
     if (player.blind > 0 && player.reload > before.reload) this.addText('MISFIRE!', EGG_YELLOW, x, y - 74);
@@ -391,10 +387,8 @@ export class Effects {
     if (boiledOver) {
       this.addBoilOver(before);
     } else {
-      this.hurtTimes.set(player.id, HURT_SECONDS);
       this.addFlash(x, y);
       this.addSteam(x, y, 6, 90);
-      this.addDrops(x, y, 10, 340, HURT_RED);
       const isStrong = player.heat - before.heat >= STRONG_HIT;
       this.addText(isStrong ? 'OUCH!' : 'HIT!', HURT_RED, x, y - 74);
     }
@@ -404,11 +398,12 @@ export class Effects {
 
   addBlock(player, x, y) {
     this.addText('CLANG!', '#FFC93C', x, y - 50);
-    this.panBlocks.add(player.id, x, y, player.facing);
+    this.lidBlocks.add(player.id, x, y, player.facing);
     playBlock();
   }
 
-  addMicrowaveTrip(from, to) {
+  addMicrowaveTrip(from, to, isMe) {
+    this.timeTravel.add(from, to, isMe);
     for (const { x, y } of [from, to]) this.addDrops(x + WIDTH / 2, y + HEIGHT / 2, 16, 320, MICROWAVE_LIGHT);
     this.addText('DING!', MICROWAVE_LIGHT, to.x + WIDTH / 2, to.y - 30);
     playMicrowave();

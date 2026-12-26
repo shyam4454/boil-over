@@ -12,7 +12,7 @@ final class Items {
     static final int TICKS_BETWEEN_ITEMS = 4 * Room.TICKS_PER_SECOND;
     static final int MOST_ITEMS = 5;
     static final int MOST_ITEMS_IN_LARGE_KITCHEN = 7;
-    static final int PAN_BLOCKS = 4;   // shots that one pan stops
+    static final int LID_BLOCKS = 4;   // shots that one lid stops
     static final int WEAPON_TICKS = 8 * Room.TICKS_PER_SECOND;
 
     static final int SODA_TICKS = 20 * Room.TICKS_PER_SECOND;   // longer, so that you can carry it to a good place
@@ -31,8 +31,8 @@ final class Items {
         above(2770, 420), above(3045, 500), above(3330, 330), above(3675, 250),
         above(4180, 300), above(4458, 420), above(4490, 190), above(4698, 520), above(4910, 330));
 
-    /** Pans hang on these rails, so a pan can only be found there. */
-    private static final List<Place> PAN_PLACES = List.of(above(644, 414), above(1924, 414), above(2770, 420), above(4458, 420));
+    /** Lids hang on the pan rails, so a lid can only be found there. */
+    private static final List<Place> LID_PLACES = List.of(above(644, 414), above(1924, 414), above(2770, 420), above(4458, 420));
 
     /** Bread pops out of the toaster, which client/decorations.js draws. */
     private static final List<Place> TOAST_PLACES = List.of(above(1074, Kitchen.GROUND - 91));
@@ -162,7 +162,7 @@ final class Items {
 
     private static List<Place> placesFor(Item.Kind kind) {
         return switch (kind) {
-            case PAN -> PAN_PLACES;
+            case LID -> LID_PLACES;
             case TOAST -> TOAST_PLACES;
             case SOAP -> SOAP_PLACES;
             default -> PLACES;
@@ -178,15 +178,15 @@ final class Items {
         switch (item.kind()) {
             case WATER -> player.water = 100;
             case ICE -> player.heat = 0;
-            case PAN -> player.panBlocks = PAN_BLOCKS;
+            case LID -> player.lidBlocks = LID_BLOCKS;
             default -> {
-                player.weapon = item.kind().weapon;
-                player.weaponShots = player.weapon.shotsInItem();
-                player.weaponTicks = switch (item.kind()) {
+                int ticks = switch (item.kind()) {
                     case TACKS -> TACKS_TICKS;
                     case SODA -> SODA_TICKS;
                     default -> WEAPON_TICKS;
                 };
+                Weapon weapon = item.kind().weapon;
+                player.takeWeapon(weapon, ticks, weapon.shotsInItem());
             }
         }
         return true;

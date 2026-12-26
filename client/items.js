@@ -1,7 +1,7 @@
 // Draws the items that stand in the kitchen. The server decides where they are and who gets them.
 import { drawSodaCan } from './soda.js';
 import { drawEgg } from './egg.js';
-import { drawFryingPan } from './pan.js';
+import { drawLidFromFront } from './lid.js';
 import { drawIceCube, drawColdMist } from './ice.js';
 
 const FULL_CIRCLE = Math.PI * 2;
@@ -9,6 +9,7 @@ const OUTLINE = '#221C18';
 const RADIUS = 20;   // the same as in Item.java
 const DROP = new Path2D('M0 -11C6 -3 8 1 8 4A8 8 0 0 1 -8 4C-8 1 -6 -3 0 -11Z');
 
+const NORMAL_SHOT_COLOUR = '#5B8FA8';
 const TOAST = new Path2D('M-13 14L-13 -3C-19 -7 -15 -15 -8 -15L8 -15C15 -15 19 -7 13 -3L13 14Z');
 
 // text is what a player reads after taking the item
@@ -22,7 +23,7 @@ export const ITEM_LOOKS = {
   PEAS: { colour: '#7FD06B', text: 'Pea shooter' },
   GRAPES: { colour: '#CFA8EE', text: 'Grape bunch' },
   TOAST: { colour: '#F0D9A8', text: 'Toast launcher' },
-  PAN: { colour: '#A9C3C7', text: 'Pan: face the shots' },
+  LID: { colour: '#A9C3C7', text: 'Pot lid: face the shots' },
   FREEZE: { colour: '#BDEBFF', text: 'Ice cube: freeze somebody' },
   SOAP: { colour: '#C8F0E4', text: 'Soap: make somebody slip' },
   BUBBLE: { colour: '#9FE3F5', text: 'Bubble gun: trap, then shoot' },
@@ -254,11 +255,8 @@ function drawPicture(context, kind) {
   } else if (kind === 'TACKS') {
     context.rotate(-Math.PI / 4);
     drawTack(context, 0.85);
-  } else if (kind === 'PAN') {
-    context.rotate(-Math.PI / 4);
-    context.translate(0, -6);
-    context.scale(0.42, 0.42);
-    drawFryingPan(context);
+  } else if (kind === 'LID') {
+    drawLidFromFront(context, 14);
   } else if (kind === 'JET') {
     drawJet(context);
   } else {
@@ -266,25 +264,37 @@ function drawPicture(context, kind) {
   }
 }
 
+// A round button with a picture. Also for the weapon bar, which shows the normal shot too.
+export function drawItemIcon(context, kind, x, y, scale) {
+  context.save();
+  context.translate(x, y);
+  context.scale(scale, scale);
+  context.lineCap = 'round';
+  if (kind === 'FREEZE') {
+    drawIceCube(context, 19);
+    context.restore();
+    return;
+  }
+  context.fillStyle = ITEM_LOOKS[kind]?.colour ?? NORMAL_SHOT_COLOUR;
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 4;
+  context.beginPath();
+  context.arc(0, 0, RADIUS, 0, FULL_CIRCLE);
+  context.fill();
+  context.stroke();
+  drawPicture(context, kind === 'DROP' ? 'WATER' : kind);
+  context.restore();
+}
+
 export function drawItems(context, items, seconds) {
   for (const item of items) {
-    context.save();
-    context.translate(item.x, item.y + Math.sin(seconds * 3 + item.id) * 3);
-    context.lineCap = 'round';
+    const y = item.y + Math.sin(seconds * 3 + item.id) * 3;
     if (item.kind === 'FREEZE') {
+      context.save();
+      context.translate(item.x, y);
       drawColdMist(context, seconds);
-      drawIceCube(context, 19);
       context.restore();
-      continue;
     }
-    context.fillStyle = ITEM_LOOKS[item.kind].colour;
-    context.strokeStyle = OUTLINE;
-    context.lineWidth = 4;
-    context.beginPath();
-    context.arc(0, 0, RADIUS, 0, FULL_CIRCLE);
-    context.fill();
-    context.stroke();
-    drawPicture(context, item.kind);
-    context.restore();
+    drawItemIcon(context, item.kind, item.x, y, 1);
   }
 }

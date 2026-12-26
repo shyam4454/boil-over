@@ -22,8 +22,12 @@
   </div>
 </header>
 <main>
-  <canvas id="game" tabindex="0" aria-label="Kitchen game. Fly with W, A and D and shoot with F. On a touch screen, drag on the left to fly and press on the right to shoot."></canvas>
+  <canvas id="game" tabindex="0" aria-label="Kitchen game. Fly with W, A and D shoot with F and change your weapon with Q. On a touch screen, drag on the left to fly and press on the right to shoot."></canvas>
   <ol id="scores" class="score-card" aria-label="Scores" hidden></ol>
+  <button id="weapons" type="button" tabindex="-1" aria-label="Next weapon (Q)" hidden>
+    <canvas id="weapons-picture"></canvas>
+    <kbd class="keyboard-help">Q</kbd>
+  </button>
   <p id="banner" role="status" hidden>You boiled over!</p>
   <section id="results" aria-labelledby="results-title" hidden>
     <h2 id="results-title" role="status"></h2>
@@ -82,11 +86,16 @@
           <dd class="touch-help">Press right thumb</dd>
         </div>
         <div>
+          <dt>Weapon</dt>
+          <dd class="keyboard-help"><kbd>Q</kbd></dd>
+          <dd class="touch-help">Tap the bar</dd>
+        </div>
+        <div>
           <dt>Refill</dt>
           <dd>Go to a tap</dd>
         </div>
       </dl>
-      <p class="rules">Flying and shooting use the same water. Three hits boil a kettle over. Take the items, shoot the jars, and keep off a red stove. Fly into a microwave to come out of the other one.</p>
+      <p class="rules">Flying and shooting use the same water. Three hits boil a kettle over. Take the items, carry up to three special weapons, shoot the jars, and keep off a red stove. Fly into a microwave to come out of the other one.</p>
       <p class="turn-phone">Turn your phone sideways to see more of the kitchen.</p>
     </div>
     <!-- A new tab, so that the game stays open -->

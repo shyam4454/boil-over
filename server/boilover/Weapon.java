@@ -27,8 +27,8 @@ enum Weapon {
     /** A bunch of five grapes that spread out and fall. Each one is only half a hit, so come close. */
     GRAPES(760, 8, 46, 1, 80, 700, Landing.STOPS, 1, -330, -220, -110, 0, 110),
 
-    /** Two slices that fly up and come down in front of you, so they go over things. */
-    TOAST(420, 15, 100, 2, 300, 1300, Landing.STOPS, 1, -700, -480),
+    /** Two slices, each one and a half hits. One flies low, and one flies high, over the things in its way. */
+    TOAST(420, 15, 100, 3, 300, 1300, Landing.STOPS, 1, -700, -330),
 
     /** The ice cube from the fridge. It does not heat. It freezes, and there is only one of it. See Fight. */
     FREEZE(700, 13, 44, 0, 120, 0, Landing.STOPS, 1, 0),
