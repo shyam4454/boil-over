@@ -70,7 +70,7 @@ export function newPlayer() {
   };
 }
 
-function touches(p, r) {
+export function touches(p, r) {
   return p.x < r.x + r.w && p.x + WIDTH > r.x && p.y < r.y + r.h && p.y + HEIGHT > r.y;
 }
 

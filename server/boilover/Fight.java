@@ -287,14 +287,17 @@ final class Fight {
         return !player.isKnockedOut() && !player.isSafe();
     }
 
+    /** If the shot touches several kettles at once, the one in front takes it and protects the others. */
     private static Player findTarget(Shot shot, List<Player> players) {
         if (shot.weapon == Weapon.SODA) return null;   // see burstCans
+        Player closest = null;
         for (Player player : players) {
             boolean canBeHit = player != shot.owner && canBeHurt(player);
             boolean isTrappedAlready = shot.weapon == Weapon.BUBBLE && player.isInBubble();
-            if (canBeHit && !isTrappedAlready && shot.touches(player)) return player;
+            if (!canBeHit || isTrappedAlready || !shot.touches(player)) continue;
+            if (closest == null || shot.distanceTo(player) < shot.distanceTo(closest)) closest = player;
         }
-        return null;
+        return closest;
     }
 
     /** A pot lid protects only the side that the kettle looks at. Inside a bubble there is no space to use it. */

@@ -127,6 +127,11 @@ final class Shot {
         return touchesBox(left + BODY_MARGIN, top + BODY_MARGIN, Player.WIDTH - 2 * BODY_MARGIN, Player.HEIGHT - BODY_MARGIN);
     }
 
+    /** Smaller for a kettle that this shot reaches earlier. */
+    double distanceTo(Player player) {
+        return direction * player.xBefore(ticksBack);
+    }
+
     void rememberHit(Player player) {
         target = player;
         boolean wentThroughMicrowave = Math.abs(player.xBefore(0) - player.xBefore(ticksBack)) > LONGEST_MOVE;

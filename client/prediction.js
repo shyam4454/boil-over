@@ -3,6 +3,7 @@
 // The server still decides. Each world message says where you really are, and how many of your
 // presses the server has used. We start from there and play the unused presses again.
 import { switchWeapon, SWITCH } from './weapon-bag.js';
+import { slideApart } from './spacing.js';
 import { step, stepInBubble, newPlayer } from './movement.js';
 
 const KEEP_ERROR = 0.85;     // the part of a visible error that is left after each step
@@ -22,6 +23,7 @@ export class Prediction {
     this.unusedInputs = [];
     this.inputsSent = 0;
     this.wasSwitching = false;
+    this.others = [];   // copies of the other kettles, at the newest places that we know
     // How far the drawing is from the true position. It shrinks to nothing, which hides corrections.
     this.errorX = 0;
     this.errorY = 0;
@@ -55,13 +57,14 @@ export class Prediction {
     const isHelpless = this.player.frozen > 0 || this.player.flipped > 0;
     if (this.player.bubble > 0) stepInBubble(this.player, buttons);
     else step(this.player, isHelpless ? 0 : buttons);
+    slideApart(this.player, this.others);
     if (this.player.frozen > 0) this.player.frozen--;
     if (this.player.flipped > 0) this.player.flipped--;
     if (this.player.bubble > 0) this.player.bubble--;
   }
 
   // Compares our guess with the server's answer.
-  correct(fromServer, kitchenWidth) {
+  correct(fromServer, kitchenWidth, others) {
     const drawn = this.drawnPlayer();
     this.forgetUsedInputs(fromServer.inputsUsed);
 
@@ -69,6 +72,8 @@ export class Prediction {
     Object.assign(this.player, { x, y, vx, vy, water, onGround, facing, reload, microwaveWait, kitchenWidth });
     for (const key of Object.keys(FIGHT_DEFAULTS)) this.player[key] = fromServer[key];
     this.wasSwitching = (fromServer.buttons & SWITCH) !== 0;
+    this.player.id = fromServer.id;
+    this.others = others.filter(other => !other.knockedOut).map(({ id, x, y }) => ({ id, x, y, kitchenWidth }));
     if (!this.player.knockedOut) {
       for (const buttons of this.unusedInputs) this.move(buttons);
     }

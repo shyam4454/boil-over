@@ -34,4 +34,13 @@ class InputQueueTest {
         assertEquals(2, inputs.used());
         assertEquals(3, inputs.next());
     }
+
+    @Test
+    void aDroppedTapOnTheSwitchButtonStillCountsOnce() {
+        InputQueue queue = new InputQueue();
+        for (int i = 0; i < 4; i++) queue.add(Fight.SWITCH);
+        for (int i = 0; i < InputQueue.LIMIT; i++) queue.add(Movement.RIGHT);   // all at once, after a freeze
+        assertEquals(Movement.RIGHT | Fight.SWITCH, queue.next());
+        assertEquals(Movement.RIGHT, queue.next());
+    }
 }

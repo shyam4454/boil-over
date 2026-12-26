@@ -18,12 +18,16 @@ final class InputQueue {
 
     private final ArrayDeque<Integer> waiting = new ArrayDeque<>();
     private int lastButtons;
+    private int droppedSwitch;   // Fight.SWITCH or 0
     private int missed;   // how many times in a row no press had arrived
     private long used;
 
-    /** Adds the newest press. If there are too many, the oldest is dropped. */
+    /**
+     * Adds the newest press. If there are too many, the oldest is dropped. A tap on the switch button is short,
+     * so all of it could be dropped after a short freeze of the browser. We remember it for the next tick.
+     */
     synchronized void add(int buttons) {
-        if (waiting.size() == LIMIT) next();
+        if (waiting.size() == LIMIT) droppedSwitch = next() & Fight.SWITCH;   // next() also returns an earlier one
         waiting.addLast(buttons);
     }
 
@@ -39,7 +43,9 @@ final class InputQueue {
         } else if (++missed > LONGEST_REPEAT) {
             lastButtons = 0;
         }
-        return lastButtons;
+        int buttons = lastButtons | droppedSwitch;
+        droppedSwitch = 0;
+        return buttons;
     }
 
     /** How many presses have been used or dropped. The browser needs this to know which ones are left. */

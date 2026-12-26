@@ -314,7 +314,7 @@ function receiveWorld(world) {
   recordWorld(world, net.myId);
   const me = world.players.find(player => player.id === net.myId);
   if (!me) return;
-  prediction.correct(me, world.kitchenWidth);
+  prediction.correct(me, world.kitchenWidth, world.players.filter(player => player !== me));
   myName = me.name;   // the server may have cleaned it
 }
 

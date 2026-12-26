@@ -50,6 +50,41 @@ class FightTest {
     }
 
     @Test
+    void theClosestKettleTakesTheHit() {
+        Player front = new Player(3);   // it joined last
+        front.isNew = false;
+        front.safeTicks = 0;
+        place(front, 590);
+        place(target, 600);
+        List<Player> all = List.of(shooter, target, front);
+        shooter.shotFired = true;
+        fight.step(all);
+        shooter.shotFired = false;
+        for (int i = 0; i < 40; i++) fight.step(all);
+        assertEquals(Fight.HEAT_PER_HIT, front.heat);
+        assertEquals(0, target.heat);
+    }
+
+    @Test
+    void aLidInFrontAlsoProtectsTheKettleBehind() {
+        Player front = new Player(3);
+        front.isNew = false;
+        front.safeTicks = 0;
+        front.lidBlocks = 1;
+        front.facing = -1;   // looks at the shooter
+        place(front, 590);
+        place(target, 600);
+        List<Player> all = List.of(shooter, target, front);
+        shooter.shotFired = true;
+        fight.step(all);
+        shooter.shotFired = false;
+        for (int i = 0; i < 40; i++) fight.step(all);
+        assertEquals(0, front.heat);
+        assertEquals(0, target.heat);
+        assertEquals(Fight.HEAT_PER_HIT, shooter.heat);
+    }
+
+    @Test
     void aShotMissesBehindTheShooterOrTooFarAway() {
         target.x = 200;
         shootAndWait();

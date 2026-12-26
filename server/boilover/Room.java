@@ -187,6 +187,7 @@ class Room {
         for (Player player : everyone) {
             if (!player.isKnockedOut()) player.move();
         }
+        Spacing.slideApart(everyone);
         fight.step(everyone);
 
         if (ticks % TICKS_PER_WORLD_MESSAGE != 0) return;
