@@ -5,6 +5,12 @@
 <title>Boil Over</title>
 <meta name="description" content="Kettles with steam jetpacks. Send a link and play with friends in the browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F2E30">
+<!-- What a chat app shows when somebody sends an invite link -->
+<meta property="og:title" content="Boil Over">
+<meta property="og:description" content="Flying kettles. Hot steam. One winner. Tap to join the game.">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,13 +22,14 @@
   <p id="goal" hidden></p>
   <div class="bar-right">
     <span class="water">Water <span id="tank"><span id="fill"></span></span></span>
-    <button id="mute" type="button">Sound on</button>
-    <button id="invite" type="button" hidden>Copy invite link</button>
-    <button id="end" type="button">End game</button>
+    <button id="mute" type="button">Sound <span class="state">on</span></button>
+    <button id="music" type="button">Music <span class="state">on</span></button>
+    <button id="invite" type="button" hidden>Copy link</button>
+    <button id="end" type="button" aria-label="End game">End <span class="wide-only">game</span></button>
   </div>
 </header>
 <main>
-  <canvas id="game" tabindex="0" aria-label="Kitchen game. Fly with W, A and D shoot with F and change your weapon with Q. On a touch screen, drag on the left to fly and press on the right to shoot."></canvas>
+  <canvas id="game" tabindex="0" aria-label="Kitchen game. Fly with W, A and D, shoot with F and change your weapon with Q. On a touch screen, drag on the left to fly and press on the right to shoot."></canvas>
   <ol id="scores" class="score-card" aria-label="Scores" hidden></ol>
   <button id="weapons" type="button" tabindex="-1" aria-label="Next weapon (Q)" hidden>
     <canvas id="weapons-picture"></canvas>

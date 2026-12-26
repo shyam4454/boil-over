@@ -69,8 +69,8 @@ function inviteLink() {
 async function copyInviteLink() {
   try {
     await navigator.clipboard.writeText(inviteLink());
-    inviteButton.textContent = 'Link copied';
-    setTimeout(() => { inviteButton.textContent = 'Copy invite link'; }, 2000);
+    inviteButton.textContent = 'Copied';
+    setTimeout(() => { inviteButton.textContent = 'Copy link'; }, 2000);
   } catch {
     // Browsers allow copying only on https or localhost, so show the link on a home network
     prompt('Copy this link and send it to a friend:', inviteLink());

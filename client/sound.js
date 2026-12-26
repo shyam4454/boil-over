@@ -1,43 +1,11 @@
 // Makes every sound with the browser's own synthesizer, so there are no sound files to download.
 
-const muteButton = document.getElementById('mute');
-let audio = null;        // browsers allow sound only after the first key press or tap
-let isMuted = readMuted();
+import { createSwitch, playTone as playAnyTone } from './audio.js';
 
-// Storage can be blocked, for example in a private window. Then we only forget the choice.
-function readMuted() {
-  try { return localStorage.getItem('muted') === 'yes'; } catch { return false; }
-}
+export const isSoundOn = createSwitch({ buttonId: 'mute', name: 'Sound', storageKey: 'muted', isOnAtFirst: true });
 
-function saveMuted() {
-  try { localStorage.setItem('muted', isMuted ? 'yes' : 'no'); } catch { /* see readMuted */ }
-}
-
-function showMuted() {
-  muteButton.textContent = isMuted ? 'Sound off' : 'Sound on';
-  muteButton.setAttribute('aria-pressed', String(isMuted));
-}
-
-function wakeAudio() {
-  if (!window.AudioContext) return;   // this browser plays no sound, and the game works without it
-  audio ??= new AudioContext();
-  if (audio.state === 'suspended') audio.resume();
-}
-
-// One tone that slides from one pitch to another and fades out. Pitches are in hertz.
-function playTone({ from, to, seconds, volume, shape = 'sine', wait = 0 }) {
-  if (isMuted || !audio) return;
-  const start = audio.currentTime + wait;
-  const tone = audio.createOscillator();
-  const loudness = audio.createGain();
-  tone.type = shape;
-  tone.frequency.setValueAtTime(from, start);
-  tone.frequency.exponentialRampToValueAtTime(to, start + seconds);
-  loudness.gain.setValueAtTime(volume, start);
-  loudness.gain.exponentialRampToValueAtTime(0.001, start + seconds);
-  tone.connect(loudness).connect(audio.destination);
-  tone.start(start);
-  tone.stop(start + seconds);
+function playTone(tone) {
+  if (isSoundOn()) playAnyTone(tone);
 }
 
 const playShot = () => playTone({ from: 900, to: 250, seconds: 0.12, volume: 0.08, shape: 'triangle' });
@@ -96,13 +64,3 @@ export function playSounds(players, winnerId, me) {
   if (winnerId !== 0 && before.winnerId === 0) playWin();
   before = { reload: me.reload, heat: me.heat, knockedOutIds, winnerId };
 }
-
-addEventListener('keydown', wakeAudio);
-addEventListener('pointerdown', wakeAudio);
-muteButton.addEventListener('click', () => {
-  isMuted = !isMuted;
-  saveMuted();
-  showMuted();
-  document.getElementById('game').focus();
-});
-showMuted();

@@ -19,15 +19,25 @@ function drawRings(context, x, y, seconds) {
 }
 
 // wait is how many ticks you must wait before you can go through again.
+function middleOfDoor({ x, y }) {
+  return { x: x + DOOR.x + DOOR.width / 2, y: y + DOOR.y + DOOR.height / 2 };
+}
+
+// The middle of the door of the microwave that is nearest to this place.
+export function nearestDoor(x) {
+  const doors = MICROWAVES.map(middleOfDoor);
+  return doors.reduce((nearest, door) => (Math.abs(door.x - x) < Math.abs(nearest.x - x) ? door : nearest));
+}
+
 export function drawMicrowaveLight(context, wait, seconds) {
   context.save();
   context.lineWidth = 5;
   context.strokeStyle = '#8FF0E0';
   context.textAlign = 'center';
   context.font = '900 44px system-ui, sans-serif';
-  for (const { x, y } of MICROWAVES) {
-    const middleX = x + DOOR.x + DOOR.width / 2;
-    const middleY = y + DOOR.y + DOOR.height / 2;
+  for (const microwave of MICROWAVES) {
+    const { x, y } = microwave;
+    const { x: middleX, y: middleY } = middleOfDoor(microwave);
     if (wait === 0) {
       context.fillStyle = 'rgba(80,220,200,0.25)';
       context.fillRect(x + DOOR.x + 2, y + DOOR.y + 2, DOOR.width - 4, DOOR.height - 4);

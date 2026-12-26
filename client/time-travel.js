@@ -1,7 +1,8 @@
-// The trip through the microwaves, drawn as time travel. The kettle spins into a portal with a clock that runs
-// backwards, and grows out of the other one. These are only pictures: the kettle has already moved.
+// The trip through the microwaves, drawn as time travel. The kettle spins into a portal on the door, with a clock
+// that runs backwards, and comes out of the other door. These are only pictures: the kettle has already moved.
 import { drawLine, fillCircle, FULL_CIRCLE, YELLOW } from './draw.js';
 import { drawKettle } from './kettle.js';
+import { nearestDoor } from './microwave.js';
 import { WIDTH, HEIGHT } from './movement.js';
 
 const TRIP_SECONDS = 0.9;
@@ -13,7 +14,7 @@ const TUNNEL_STRENGTH = 0.7;
 const TUNNEL_RINGS = 7;
 const TUNNEL_NUMBERS = 12;     // the numbers of a clock
 
-const PORTAL_RADIUS = 66;
+const PORTAL_RADIUS = 56;      // it covers the door, but not the buttons beside it
 const SPIRAL_ARMS = 5;
 const SPIRAL_STEPS = 12;
 const PORTAL_DARK = '#0B2B4A';
@@ -70,13 +71,13 @@ function drawPortal(context, { x, y }, age, direction) {
   context.restore();
 }
 
-function drawLeavingKettle(context, kettle, age) {
+function drawLeavingKettle(context, kettle, door, age) {
   const part = age / LEAVE_SECONDS;
   if (part >= 1) return;
   const { x, y } = middleOf(kettle);
   const size = 1 - part * part;
   context.save();
-  context.translate(x, y);
+  context.translate(x + (door.x - x) * part, y + (door.y - y) * part);
   context.rotate(-part * part * FULL_CIRCLE * 1.5);
   context.scale(size, size);
   context.translate(-x, -y);
@@ -99,7 +100,7 @@ export class TimeTravel {
   add(from, to, isMe) {
     this.trips = this.trips.filter(trip => trip.id !== to.id);   // one kettle can make only one trip at a time
     const kettle = { ...from, buttons: 0, weapon: 'DROP' };
-    this.trips.push({ id: to.id, kettle, from: middleOf(from), to: middleOf(to), isMe, age: 0 });
+    this.trips.push({ id: to.id, kettle, from: nearestDoor(from.x + WIDTH / 2), to: nearestDoor(to.x + WIDTH / 2), isMe, age: 0 });
   }
 
   update(seconds) {
@@ -107,11 +108,17 @@ export class TimeTravel {
     this.trips = this.trips.filter(trip => trip.age < TRIP_SECONDS);
   }
 
-  // How large to draw a kettle: small when it has just arrived, and otherwise 1.
-  sizeOf(playerId) {
-    const trip = this.trips.find(({ id }) => id === playerId);
-    if (!trip || !this.canMove()) return 1;
-    return Math.min(1, SMALLEST_SIZE + (1 - SMALLEST_SIZE) * trip.age / ARRIVE_SECONDS);
+  // Where and how large to draw a kettle. One that has just arrived is small and still close to the door.
+  placeOf(player) {
+    const trip = this.trips.find(({ id }) => id === player.id);
+    if (!trip || trip.age >= ARRIVE_SECONDS || !this.canMove()) return { x: player.x, y: player.y, size: 1 };
+    const part = trip.age / ARRIVE_SECONDS;
+    const middle = middleOf(player);
+    return {
+      x: player.x + (trip.to.x - middle.x) * (1 - part),
+      y: player.y + (trip.to.y - middle.y) * (1 - part),
+      size: SMALLEST_SIZE + (1 - SMALLEST_SIZE) * part,
+    };
   }
 
   // Call this before the kettles are drawn, so that the portals are behind them.
@@ -120,7 +127,7 @@ export class TimeTravel {
       const turning = this.canMove() ? age : TRIP_SECONDS / 2;
       drawPortal(context, from, turning, -1);
       drawPortal(context, to, turning, 1);
-      if (this.canMove()) drawLeavingKettle(context, kettle, age);
+      if (this.canMove()) drawLeavingKettle(context, kettle, from, age);
     }
   }
 

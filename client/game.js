@@ -8,7 +8,7 @@ import { drawItems } from './items.js';
 import { drawStove } from './stove.js';
 import { drawClockHands } from './clock.js';
 import { demoWorld } from './demo.js';
-import { showScores, showGoal, showBanner } from './scene.js';
+import { showScores, showGoal, showBanner, isNearEnd } from './scene.js';
 import { noticeFor } from './notice.js';
 import { showResults, replayBit } from './results.js';
 import { OwnShots } from './own-shots.js';
@@ -21,6 +21,7 @@ import { drawTapWater } from './tap-water.js';
 import { recordWorld, showDeathReplay, forgetDeaths } from './death-replay.js';
 import { net, connect, disconnect, sendButtons } from './net.js';
 import { playSounds } from './sound.js';
+import { updateMusic } from './music.js';
 import { startMenu, showRefused, isMenuOpen } from './menu.js';
 import { Prediction } from './prediction.js';
 import { Snapshots, NO_WORLD } from './snapshots.js';
@@ -206,8 +207,8 @@ function drawThings(players, shots, labelOf) {
   effects.drawShots(context, shots);
   for (const player of players) {
     const lidPush = effects.lidPushOf(player.id);
-    const size = effects.timeTravel.sizeOf(player.id);
-    drawKettle(context, player, { ...labelOf(player), lidPush, size });
+    const { x, y, size } = effects.timeTravel.placeOf(player);
+    drawKettle(context, { ...player, x, y }, { ...labelOf(player), lidPush, size });
   }
   effects.drawParticles(context);
   effects.drawTexts(context);
@@ -366,6 +367,7 @@ function playFrame(elapsed) {
   showResults(players, world, me.id);
   showDeathReplay(background, seconds, { isKnockedOut: me.knockedOut, isRoundOver: world.winnerId !== 0 });
   playSounds(players, world.winnerId, me);
+  updateMusic({ isPlaying: world.winnerId === 0, isNearEnd: isNearEnd(world) });
 }
 
 new ResizeObserver(resize).observe(canvas);

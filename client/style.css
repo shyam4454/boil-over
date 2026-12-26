@@ -8,6 +8,8 @@
 }
 
 * { box-sizing: border-box; }
+button, a, input, select { touch-action: manipulation; }   /* two quick taps must not zoom in */
+input { -webkit-user-select: text; user-select: text; }
 [hidden] { display: none !important; }   /* our own display rules would win otherwise */
 
 html, body { height: 100%; }
@@ -18,6 +20,9 @@ body {
   flex-direction: column;
   height: 100dvh;   /* the visible part, without the address bar of a phone */
   overflow: hidden;
+  -webkit-user-select: none;       /* a long press must not select words or open a phone menu */
+  user-select: none;
+  -webkit-touch-callout: none;
   background: var(--dark);
   color: var(--cream);
   font: 700 16px/1.4 system-ui, sans-serif;
@@ -51,6 +56,7 @@ h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.02em; colo
 #goal.ending { background: #C8402B; }
 #fill.low { background: #FF6A3D; }
 header button { padding: 6px 14px; border-color: #3E7072; font-size: 15px; }
+header button[aria-pressed="false"] { opacity: 0.6; }
 header #invite { border-color: var(--yellow); color: var(--yellow); }
 #status[data-on="true"] { color: var(--green); }
 .water { display: flex; align-items: center; gap: 10px; }
@@ -203,9 +209,13 @@ button:disabled { opacity: 0.6; cursor: default; }
   align-items: center;
   overflow: auto;
   padding: 24px max(24px, env(safe-area-inset-right)) 24px max(6vw, env(safe-area-inset-left));
-  background: linear-gradient(90deg, rgb(15 46 48 / 0.96) 30%, rgb(15 46 48 / 0.75) 46%, transparent 62%);
+  --words: 430px;
+  /* It follows the width of the words, so that they are easy to read on every screen */
+  background: linear-gradient(90deg,
+    rgb(15 46 48 / 0.96) calc(6vw + var(--words) * 0.8), rgb(15 46 48 / 0.85) calc(6vw + var(--words) + 10px),
+    transparent calc(6vw + var(--words) * 1.45));
 }
-.menu-words { width: min(430px, 100%); margin: auto 0; display: grid; gap: 18px; }
+.menu-words { width: min(var(--words), 100%); margin: auto 0; display: grid; gap: 18px; }
 #menu p { margin: 0; font-weight: 500; }
 #menu h2 {
   margin: 0;
@@ -239,7 +249,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 #length { cursor: pointer; }
 #name:focus-visible, #length:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
-.how-to { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; margin: 0; }
+.how-to { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 12px; margin: 0; }
 .how-to dt { color: var(--water); font-size: 14px; }
 .how-to dd { margin: 4px 0 0; font-size: 15px; }
 kbd {
@@ -282,9 +292,11 @@ kbd {
   #menu {
     align-items: flex-end;
     padding: 24px 24px max(24px, env(safe-area-inset-bottom));
-    background: linear-gradient(0deg, rgb(15 46 48 / 0.96) 52%, rgb(15 46 48 / 0.7) 62%, transparent 72%);
+    background: none;
   }
-  .menu-words { margin: 0 auto; }
+  /* The dark part grows with the words, so that no kettle flies through them */
+  .menu-words { margin: 0 auto; background: rgb(15 46 48 / 0.94); box-shadow: 0 0 30px 40px rgb(15 46 48 / 0.94); }
+  .how-to { grid-template-columns: 1fr 1fr; justify-content: stretch; }
   /* Below the words, in the middle */
   #menu { padding-bottom: calc(38px + env(safe-area-inset-bottom)); }
   #menu .copyright { right: 0; left: 0; bottom: calc(4px + env(safe-area-inset-bottom)); background: none; text-align: center; }
@@ -294,7 +306,10 @@ kbd {
   .bar-right { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-start; }
   .bar-right .water { flex: 1 0 100%; margin-right: 0; font-size: 14px; }
   #tank { flex: 1; width: auto; }
-  header button { padding: 6px 10px; font-size: 14px; }
+  .bar-right { gap: 6px; }
+  header button { padding: 6px 9px; font-size: 14px; }
+  header :is(.state, .wide-only) { display: none; }   /* a line through the word says "off" */
+  header button[aria-pressed="false"] { text-decoration: line-through; }
 }
 
 /* An upright phone has more height than width */
@@ -306,6 +321,7 @@ kbd {
 
 /* An old, small phone has space only for the most important words. */
 @media (orientation: portrait) and (max-height: 640px) {
+  #goal { padding: 2px 10px; font-size: 16px; }
   #menu .rules, #menu .turn-phone { display: none; }
 }
 
@@ -315,6 +331,8 @@ kbd {
   h1 { display: none; }
   #goal { padding: 2px 12px; font-size: 17px; }
   header button { padding: 6px 10px; font-size: 14px; }
+  header :is(.state, .wide-only) { display: none; }
+  header button[aria-pressed="false"] { text-decoration: line-through; }
   #death { padding: 8px; }
   .score-card { font-size: 12px; }
   .score-card li { padding: 1px 6px; }
@@ -332,4 +350,36 @@ kbd {
   #menu .tagline { font-size: 15px; }
   .menu-buttons .main-button { min-height: 44px; font-size: 16px; }
   #menu .rules { display: none; }
+}
+
+/* A small phone on its side: no space for the words "Online, 5 playing", but keep them if something is wrong. */
+@media (max-height: 500px) and (max-width: 800px) {
+  header { grid-template-columns: auto 1fr; }
+  #goal { grid-column: 1; }
+  .bar-right { grid-column: 2; }
+  .bar-left:has(#status[data-on="true"]) { display: none; }
+  .bar-right { gap: 6px; }
+  .bar-right .water { gap: 6px; margin-right: 0; }
+  #tank { width: 60px; }
+}
+
+/* The start screen of a phone on its side: everything must fit without scrolling. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #menu {
+    --words: 500px;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-top: 10px;
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .menu-words { gap: 10px; }
+  #menu h2 { font-size: 36px; text-shadow: 0 3px 0 #B4552A; }
+  #menu .tagline, #menu .rules { display: none; }
+  .menu-buttons { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .menu-buttons .name { grid-column: span 3; gap: 8px; font-size: 14px; }
+  #name, #length { padding: 8px; font-size: 16px; }
+  .menu-buttons button { grid-column: span 2; }
+  .menu-buttons .main-button { min-height: 48px; }
+  .how-to dt, .how-to dd { margin: 0; font-size: 14px; }
+  #menu .copyright { position: static; padding: 4px 0 0; background: none; font-size: 13px; }
 }

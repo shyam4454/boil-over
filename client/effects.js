@@ -5,6 +5,7 @@
 import { SodaBlasts, drawPlacedCan } from './soda.js';
 import { Lamps } from './lamps.js';
 import { TimeTravel } from './time-travel.js';
+import { nearestDoor } from './microwave.js';
 import { JARS } from './jars.js';
 import { WIDTH, HEIGHT } from './movement.js';
 import { colourOf, OUTLINE } from './kettle.js';
@@ -404,8 +405,10 @@ export class Effects {
 
   addMicrowaveTrip(from, to, isMe) {
     this.timeTravel.add(from, to, isMe);
-    for (const { x, y } of [from, to]) this.addDrops(x + WIDTH / 2, y + HEIGHT / 2, 16, 320, MICROWAVE_LIGHT);
-    this.addText('DING!', MICROWAVE_LIGHT, to.x + WIDTH / 2, to.y - 30);
+    const entrance = nearestDoor(from.x + WIDTH / 2);
+    const exit = nearestDoor(to.x + WIDTH / 2);
+    for (const { x, y } of [entrance, exit]) this.addDrops(x, y, 16, 320, MICROWAVE_LIGHT);
+    this.addText('DING!', MICROWAVE_LIGHT, exit.x, exit.y - 70);
     playMicrowave();
   }
 

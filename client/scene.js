@@ -4,6 +4,7 @@ import { fillScoreCard } from './score-card.js';
 const scoreList = document.getElementById('scores');
 const goal = document.getElementById('goal');
 const LAST_SECONDS = 15;   // the clock turns red
+const LAST_POINTS = 2;
 const banner = document.getElementById('banner');
 
 // Changing the page is slow, so do it only when the words are different.
@@ -21,6 +22,18 @@ function asClock(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+function isTimeShort({ pointsToWin, secondsLeft }) {
+  return pointsToWin === 0 && secondsLeft <= LAST_SECONDS;
+}
+
+// The music gets faster then. Alone there is no end, because the clock waits.
+export function isNearEnd(world) {
+  const { players, pointsToWin } = world;
+  if (players.length < 2) return false;
+  const isAlmostWon = pointsToWin > 0 && players.some(player => player.score >= pointsToWin - LAST_POINTS);
+  return isAlmostWon || isTimeShort(world);
+}
+
 function goalText({ pointsToWin, secondsLeft, level }, playerCount) {
   if (pointsToWin > 0) return `Level ${level} · First to ${pointsToWin}`;
   if (secondsLeft === 0) return 'Next point wins';   // the time is up, but two players have the best score
@@ -34,7 +47,7 @@ export function showGoal(world, playerCount) {
   goal.hidden = !isPlaying;
   if (!isPlaying) return;
   setText(goal, goalText(world, playerCount));
-  goal.classList.toggle('ending', world.pointsToWin === 0 && world.secondsLeft <= LAST_SECONDS);
+  goal.classList.toggle('ending', isTimeShort(world));
 }
 
 function knockOutMessage(players, me) {
