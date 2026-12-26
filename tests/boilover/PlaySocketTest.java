@@ -58,7 +58,9 @@ class PlaySocketTest {
     @Test
     void anUnknownRoomIsRefused() throws Exception {
         room = "NOSUCHROOM";
-        assertEquals(4004, connect().closeCode());
+        Browser browser = connect();
+        assertEquals("{\"type\":\"refused\",\"reason\":\"not-found\"}", browser.nextMessage());
+        assertEquals(4004, browser.closeCode());
     }
 
     @Test
@@ -90,7 +92,9 @@ class PlaySocketTest {
     void anExtraPlayerIsToldThatTheRoomIsFull() throws Exception {
         connect().nextMessage();
         connect().nextMessage();
-        assertEquals(4003, connect().closeCode());
+        Browser browser = connect();
+        assertEquals("{\"type\":\"refused\",\"reason\":\"full\"}", browser.nextMessage());
+        assertEquals(4003, browser.closeCode());
     }
 
     @Test

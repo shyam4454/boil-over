@@ -10,6 +10,9 @@ final class Messages {
     private record Welcome(String type, int id) {
     }
 
+    private record Refused(String type, String reason) {
+    }
+
     /** winnerId is 0 while a round is being played. */
     private record World(String type, long tick, int winnerId, List<PlayerView> players, List<ShotView> shots) {
     }
@@ -36,6 +39,11 @@ final class Messages {
 
     static String welcome(int id) {
         return JSON.writeValueAsString(new Welcome("welcome", id));
+    }
+
+    /** client/net.js knows two reasons: "full" and "not-found". */
+    static String refused(String reason) {
+        return JSON.writeValueAsString(new Refused("refused", reason));
     }
 
     static String world(long tick, List<Player> players, Fight fight) {

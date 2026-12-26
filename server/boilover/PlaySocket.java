@@ -20,7 +20,7 @@ import org.springframework.web.util.UriComponentsBuilder;
  */
 @Component
 class PlaySocket extends TextWebSocketHandler {
-    /** client/net.js looks for these two codes. Codes from 4000 are free for each app to use. */
+    /** Codes from 4000 are free for each app to use. */
     static final CloseStatus ROOM_NOT_FOUND = new CloseStatus(4004, "Room not found");
     static final CloseStatus ROOM_FULL = new CloseStatus(4003, "Room is full");
     static final CloseStatus TOO_FAST = CloseStatus.POLICY_VIOLATION.withReason("Too many messages");
@@ -52,7 +52,7 @@ class PlaySocket extends TextWebSocketHandler {
         Connection connection = new Connection();
         Room.JoinResult result = room == null ? Room.JoinResult.CLOSED : room.join(connection);
         if (result != Room.JoinResult.JOINED) {
-            session.close(result == Room.JoinResult.FULL ? ROOM_FULL : ROOM_NOT_FOUND);
+            refuse(session, result == Room.JoinResult.FULL);
             return;
         }
         session.setTextMessageSizeLimit(LONGEST_MESSAGE);
@@ -63,6 +63,12 @@ class PlaySocket extends TextWebSocketHandler {
             new MessageLimit(limits.messagesPerSecond(), limits.messageBurst(), System.nanoTime());
         clients.put(session.getId(), new Client(room, connection, messageLimit, writer));
         writer.start();
+    }
+
+    /** Sends the reason as a normal message too, because some hosts do not pass the close code to the browser. */
+    private static void refuse(WebSocketSession session, boolean isFull) throws IOException {
+        session.sendMessage(new TextMessage(Messages.refused(isFull ? "full" : "not-found")));
+        session.close(isFull ? ROOM_FULL : ROOM_NOT_FOUND);
     }
 
     @Override

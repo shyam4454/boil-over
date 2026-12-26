@@ -6,9 +6,10 @@ export const net = {
   get online() { return this.status === 'online'; },
 };
 
-// Close codes that PlaySocket.java sends when there is no point in trying again
-const ROOM_FULL = 4003;
-const ROOM_NOT_FOUND = 4004;
+// The server sends 20 messages a second. If we hear nothing for this long, the connection is dead.
+// We must check this ourselves, because a host between us and the server may not tell us that it closed.
+const LONGEST_SILENCE = 5000;
+const SILENCE_CHECK_INTERVAL = 1000;
 
 // For testing only: open the page with ?delay=200 to add 200 milliseconds to every round trip.
 const LONGEST_TEST_DELAY = 2000;
@@ -41,22 +42,48 @@ export function connect(roomCode, handlers) {
   const newSocket = new WebSocket(`${protocol}//${location.host}/play?room=${encodeURIComponent(roomCode)}`);
   socket = newSocket;
 
-  newSocket.addEventListener('message', event => afterTestDelay(() => {
-    // With the test delay, a message can still be waiting when the connection closes
-    if (newSocket.readyState === WebSocket.OPEN) handleMessage(JSON.parse(event.data), handlers);
-  }));
+  let isFinished = false;
+  let lastMessageTime = Infinity;   // the silence starts to count when the connection opens
 
-  // This also runs when the server cannot be reached at all
-  newSocket.addEventListener('close', event => {
+  function finish() {
+    isFinished = true;
+    clearInterval(silenceCheck);
     net.myId = null;
-    if (event.code === ROOM_FULL || event.code === ROOM_NOT_FOUND) {
-      net.status = 'alone';
-      handlers.onRefused(event.code === ROOM_FULL ? 'full' : 'not-found');
-      return;
-    }
+    newSocket.close();
+  }
+
+  function reconnect() {
+    if (isFinished) return;
+    finish();
     net.status = 'lost';
     setTimeout(() => connect(roomCode, handlers), nextRetryDelay());
+  }
+
+  const silenceCheck = setInterval(() => {
+    if (performance.now() - lastMessageTime > LONGEST_SILENCE) reconnect();
+  }, SILENCE_CHECK_INTERVAL);
+
+  newSocket.addEventListener('open', () => {
+    lastMessageTime = performance.now();
   });
+
+  newSocket.addEventListener('message', event => {
+    lastMessageTime = performance.now();
+    const message = JSON.parse(event.data);
+    if (message.type === 'refused') {
+      finish();
+      net.status = 'alone';
+      handlers.onRefused(message.reason);
+      return;
+    }
+    afterTestDelay(() => {
+      // With the test delay, a message can still be waiting when the connection ends
+      if (!isFinished) handleMessage(message, handlers);
+    });
+  });
+
+  // This also runs when the server cannot be reached at all
+  newSocket.addEventListener('close', reconnect);
 }
 
 function handleMessage(message, handlers) {

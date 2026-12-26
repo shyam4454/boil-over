@@ -55,6 +55,8 @@ Browser to server, 60 times a second: the numbers of the held buttons, added tog
 
 So flying right is `6`. The server answers once with `{"type":"welcome","id":2}`, and then 20 times a second with a `world` message: the tick, the winner of the round, all players and all shots. For each player, `inputsUsed` says how many of its messages the server has used.
 
+If you cannot join, the only message is `{"type":"refused","reason":"full"}`, or the reason `not-found`. The browser connects again by itself after 5 seconds without any message.
+
 ## Test tools
 
 - **Slow internet:** add `delay=200` to the page address, for example http://localhost:8080/?delay=200. It adds 200 milliseconds to every round trip.
