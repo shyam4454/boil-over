@@ -1,0 +1,121 @@
+// Draws one kettle: its body, steam, name and heat.
+import { WIDTH, HEIGHT, SPEED, RELOAD_STEPS, FLY } from './movement.js';
+
+const FULL_CIRCLE = Math.PI * 2;
+const HITS_TO_BOIL_OVER = 3;   // the same as in Fight.java
+
+const COLOURS = ['#FFC93C', '#FF6A3D', '#6CB8E8', '#F4EBD2', '#A8E06B', '#D9A0E8'];
+export const OUTLINE = '#221C18';
+const HOT = '#FF5A3D';
+const PICTURE_SCALE = 0.56;   // the picture below is larger than a kettle in the world
+const MAX_TILT = 0.2;         // radians, at top speed
+
+const BODY = new Path2D('M22 102C14 68 28 44 60 44C92 44 106 68 98 102Z');
+const SPOUT = new Path2D('M88 68L116 44L126 53L99 90Z');
+const HANDLE = new Path2D('M34 46C32 6 88 6 86 46');
+const LID = new Path2D('M38 47C44 40 76 40 82 47Z');
+
+export function colourOf(playerId) {
+  return COLOURS[playerId % COLOURS.length];
+}
+
+function fillCircle(context, x, y, radius) {
+  context.beginPath();
+  context.arc(x, y, radius, 0, FULL_CIRCLE);
+  context.fill();
+}
+
+// Four puffs below the kettle. Each one is larger and fainter than the one before.
+function drawJetpackSteam(context) {
+  for (let i = 0; i < 4; i++) {
+    const side = i % 2 === 0 ? -5 : 5;
+    context.fillStyle = `rgba(255,255,255,${0.8 - i * 0.18})`;
+    fillCircle(context, side, 8 + i * 13, 7 + i * 1.5);
+  }
+}
+
+function drawName(context, name, colour) {
+  context.fillStyle = colour;
+  context.textAlign = 'center';
+  context.font = '800 17px system-ui, sans-serif';
+  context.fillText(name, 0, -66);
+}
+
+// One dot for each hit that a kettle can take. Red dots are hits.
+function drawHeat(context, heat) {
+  if (heat === 0) return;
+  for (let i = 0; i < HITS_TO_BOIL_OVER; i++) {
+    context.fillStyle = i < heat ? HOT : 'rgba(255,247,227,0.4)';
+    fillCircle(context, (i - 1) * 14, -90, 5);
+  }
+}
+
+// Steam leaves the spout as soon as you fire, before the server's shot arrives.
+function drawMuzzleSteam(context, facing, reload) {
+  const strength = reload / RELOAD_STEPS;   // 1 at the shot, then down to 0
+  if (strength <= 0) return;
+  const distance = 1 - strength;
+  context.fillStyle = `rgba(255,255,255,${0.75 * strength})`;
+  for (const side of [-1, 0, 1]) {
+    const forward = 38 + distance * (side === 0 ? 26 : 16);
+    fillCircle(context, facing * forward, -HEIGHT / 2 + side * distance * 14, 4 + distance * 6);
+  }
+}
+
+function drawEye(context, x) {
+  context.fillStyle = '#FFF';
+  context.beginPath();
+  context.ellipse(x, 72, 9.5, 12, 0, 0, FULL_CIRCLE);
+  context.fill();
+  context.fillStyle = OUTLINE;
+  fillCircle(context, x + 3.5, 73, 5);
+}
+
+function drawBody(context, colour) {
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 9;
+  context.stroke(HANDLE);
+
+  context.lineWidth = 4;
+  context.fillStyle = colour;
+  for (const part of [SPOUT, BODY]) {
+    context.fill(part);
+    context.stroke(part);
+  }
+
+  context.fillStyle = OUTLINE;
+  context.fill(LID);
+  fillCircle(context, 60, 37, 7);   // the knob on the lid
+  context.beginPath();
+  context.roundRect(18, 98, 84, 12, 6);   // the base
+  context.fill();
+
+  drawEye(context, 63);
+  drawEye(context, 85);
+}
+
+export function drawKettle(context, player, { name, nameColour }) {
+  if (player.knockedOut) return;   // effects.js draws the cloud of steam
+  const isFlying = (player.buttons & FLY) !== 0 && player.water > 0;
+
+  context.save();
+  if (player.safe) context.globalAlpha = 0.5;   // see-through while it cannot be hit
+  context.translate(player.x + WIDTH / 2, player.y + HEIGHT);   // (0, 0) is now between its feet
+  if (isFlying) drawJetpackSteam(context);
+  drawName(context, name, nameColour);
+  drawHeat(context, player.heat);
+  drawMuzzleSteam(context, player.facing, player.reload);
+
+  // Lean around the middle of the kettle, not around its feet
+  context.translate(0, -HEIGHT / 2);
+  context.rotate(player.vx / SPEED * MAX_TILT);
+  context.translate(0, HEIGHT / 2);
+
+  // A negative width turns the picture round. (60, 110) is the bottom centre of the picture.
+  context.scale(player.facing * PICTURE_SCALE, PICTURE_SCALE);
+  context.translate(-60, -110);
+  drawBody(context, colourOf(player.id));
+  context.restore();
+}

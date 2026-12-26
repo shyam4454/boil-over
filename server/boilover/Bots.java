@@ -35,8 +35,7 @@ final class Bots {
     }
 
     private void addBot() {
-        Player player = new Player(FIRST_BOT_ID + bots.size(), true);
-        player.x = 900 + 500 * bots.size();   // apart from each other and from the person at 400
+        Player player = new Player(FIRST_BOT_ID + bots.size(), true, "Bot " + (bots.size() + 1));
         bots.add(new Bot(player, random));
     }
 }

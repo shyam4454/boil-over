@@ -14,25 +14,31 @@ final class Messages {
     }
 
     /** winnerId is 0 while a round is being played. */
-    private record World(String type, long tick, int winnerId, List<PlayerView> players, List<ShotView> shots) {
+    private record World(
+        String type, long tick, int winnerId, int secondsToNextRound,
+        List<PlayerView> players, List<ShotView> shots
+    ) {
     }
 
     private record PlayerView(
-        int id, boolean bot,
+        int id, String name, boolean bot,
         double x, double y, double vx, double vy, double water, boolean onGround, int facing, int reload,
         int buttons, long inputsUsed,
         int heat, int score, boolean knockedOut, boolean safe
     ) {
         static PlayerView of(Player p) {
             return new PlayerView(
-                p.id, p.isBot,
+                p.id, p.name, p.isBot,
                 p.x, p.y, p.vx, p.vy, p.water, p.onGround, p.facing, p.reload,
                 p.buttons, p.inputs.used(),
                 p.heat, p.score, p.isKnockedOut(), p.isSafe());
         }
     }
 
-    private record ShotView(long id, double x, double y) {
+    private record ShotView(long id, int ownerId, int direction, double x, double y) {
+        static ShotView of(Shot shot) {
+            return new ShotView(shot.id, shot.owner.id, shot.direction, shot.x, shot.y);
+        }
     }
 
     private Messages() {}
@@ -49,7 +55,8 @@ final class Messages {
     static String world(long tick, List<Player> players, Fight fight) {
         int winnerId = fight.winner() == null ? 0 : fight.winner().id;
         List<PlayerView> playerViews = players.stream().map(PlayerView::of).toList();
-        List<ShotView> shotViews = fight.shots().stream().map(s -> new ShotView(s.id, s.x, s.y)).toList();
-        return JSON.writeValueAsString(new World("world", tick, winnerId, playerViews, shotViews));
+        List<ShotView> shotViews = fight.shots().stream().map(ShotView::of).toList();
+        return JSON.writeValueAsString(
+            new World("world", tick, winnerId, fight.secondsToNextRound(), playerViews, shotViews));
     }
 }

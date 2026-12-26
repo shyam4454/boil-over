@@ -2,6 +2,7 @@ package boilover;
 
 import jakarta.websocket.Session;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
@@ -13,6 +14,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 /**
  * The network side of the game. It turns Spring's WebSocket events into calls to a Room,
@@ -48,9 +50,9 @@ class PlaySocket extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
-        Room room = rooms.find(roomCode(session));
+        Room room = rooms.find(addressValue(session, "room"));
         Connection connection = new Connection();
-        Room.JoinResult result = room == null ? Room.JoinResult.CLOSED : room.join(connection);
+        Room.JoinResult result = room == null ? Room.JoinResult.CLOSED : room.join(connection, addressValue(session, "name"));
         if (result != Room.JoinResult.JOINED) {
             refuse(session, result == Room.JoinResult.FULL);
             return;
@@ -103,10 +105,10 @@ class PlaySocket extends TextWebSocketHandler {
         }
     }
 
-    /** The address looks like /play?room=K7RMW2QX. Returns an empty text if there is no room in it. */
-    private static String roomCode(WebSocketSession session) {
-        String code = UriComponentsBuilder.fromUri(session.getUri()).build().getQueryParams().getFirst("room");
-        return code == null ? "" : code;
+    /** The address looks like /play?room=K7RMW2QX&name=Whistler. Returns an empty text if the value is not there. */
+    private static String addressValue(WebSocketSession session, String key) {
+        String value = UriComponentsBuilder.fromUri(session.getUri()).build().getQueryParams().getFirst(key);
+        return value == null ? "" : UriUtils.decode(value, StandardCharsets.UTF_8);
     }
 
     private void setIdleTimeout(WebSocketSession session) {

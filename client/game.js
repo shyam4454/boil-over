@@ -1,11 +1,14 @@
 // Runs the game in the browser: reads the controls, moves time forward and draws.
-// You do not need to change this file yet.
-import { DT, WIDTH, HEIGHT, WORLD_WIDTH, SPEED, RELOAD_STEPS, LEFT, RIGHT, FLY, DOWN, SHOOT } from './movement.js';
+import { DT, WIDTH, WORLD_WIDTH, LEFT, RIGHT, FLY, DOWN, SHOOT } from './movement.js';
 import { drawKitchen, WORLD_HEIGHT } from './kitchen.js';
-import { drawShots, drawMuzzlePuff, drawHeat, drawBoilOver, playerName, showScores, showBanner } from './scene.js';
-import { net, connect, sendButtons } from './net.js';
+import { drawKettle } from './kettle.js';
+import { Effects } from './effects.js';
+import { demoWorld } from './demo.js';
+import { showScores, showBanner } from './scene.js';
+import { showResults, replayBit } from './results.js';
+import { net, connect, disconnect, sendButtons } from './net.js';
 import { playSounds } from './sound.js';
-import { startMenu, showRefused } from './menu.js';
+import { startMenu, showRefused, isMenuOpen } from './menu.js';
 import { Prediction } from './prediction.js';
 import { Snapshots } from './snapshots.js';
 
@@ -13,8 +16,6 @@ const canvas = document.getElementById('game');
 const context = canvas.getContext('2d');
 const statusText = document.getElementById('status');
 const waterBar = document.getElementById('fill');
-
-const FULL_CIRCLE = Math.PI * 2;
 
 // ---- controls
 
@@ -74,7 +75,7 @@ function endPointer(event) {
 }
 
 addEventListener('keydown', event => {
-  if (!BUTTON_FOR_KEY[event.code]) return;
+  if (!BUTTON_FOR_KEY[event.code] || isMenuOpen()) return;   // in the menu, W is a letter of your name
   if (event.target instanceof HTMLButtonElement) return;   // Space must press the button, not fly
   heldKeys.add(event.code);
   event.preventDefault();   // stops Space and the arrow keys from scrolling the page
@@ -90,7 +91,7 @@ addEventListener('pointercancel', endPointer);
 
 // Returns all held buttons as one number. Each button is one bit, and |= switches it on.
 function readButtons() {
-  let buttons = 0;
+  let buttons = replayBit();
   for (const key of heldKeys) buttons |= BUTTON_FOR_KEY[key];
   if (thumb) {
     const movedX = thumb.x - thumb.startX;
@@ -104,106 +105,10 @@ function readButtons() {
   return buttons;
 }
 
-// ---- drawing a kettle
-
-const KETTLE_COLOURS = ['#FFC93C', '#FF6A3D', '#6CB8E8', '#F4EBD2', '#A8E06B', '#D9A0E8'];
-const KETTLE_OUTLINE = '#221C18';
-const KETTLE_SCALE = 0.56;   // the picture below is larger than a kettle in the world
-const MAX_TILT = 0.2;        // radians, at top speed
-
-const BODY = new Path2D('M22 102C14 68 28 44 60 44C92 44 106 68 98 102Z');
-const SPOUT = new Path2D('M88 68L116 44L126 53L99 90Z');
-const HANDLE = new Path2D('M34 46C32 6 88 6 86 46');
-const LID = new Path2D('M38 47C44 40 76 40 82 47Z');
-
-function fillCircle(x, y, radius) {
-  context.beginPath();
-  context.arc(x, y, radius, 0, FULL_CIRCLE);
-  context.fill();
-}
-
-// Four puffs below the kettle. Each one is larger and fainter than the one before.
-function drawSteam() {
-  for (let i = 0; i < 4; i++) {
-    const side = i % 2 === 0 ? -5 : 5;
-    context.fillStyle = `rgba(255,255,255,${0.8 - i * 0.18})`;
-    fillCircle(side, 8 + i * 13, 7 + i * 1.5);
-  }
-}
-
-function drawLabel(label) {
-  context.fillStyle = '#FFF7E3';
-  context.textAlign = 'center';
-  context.font = '800 17px system-ui, sans-serif';
-  context.fillText(label, 0, -66);
-}
-
-function drawEye(x) {
-  context.fillStyle = '#FFF';
-  context.beginPath();
-  context.ellipse(x, 72, 9.5, 12, 0, 0, FULL_CIRCLE);
-  context.fill();
-  context.fillStyle = KETTLE_OUTLINE;
-  fillCircle(x + 3.5, 73, 5);
-}
-
-function drawKettleBody(colour) {
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.strokeStyle = KETTLE_OUTLINE;
-  context.lineWidth = 9;
-  context.stroke(HANDLE);
-
-  context.lineWidth = 4;
-  context.fillStyle = colour;
-  for (const part of [SPOUT, BODY]) {
-    context.fill(part);
-    context.stroke(part);
-  }
-
-  context.fillStyle = KETTLE_OUTLINE;
-  context.fill(LID);
-  fillCircle(60, 37, 7);   // the knob on the lid
-  context.beginPath();
-  context.roundRect(18, 98, 84, 12, 6);   // the base
-  context.fill();
-
-  drawEye(63);
-  drawEye(85);
-}
-
-function drawPlayer(player, label) {
-  const colour = KETTLE_COLOURS[player.id % KETTLE_COLOURS.length];
-  const isFlying = (player.buttons & FLY) !== 0 && player.water > 0;
-
-  if (player.knockedOut) {
-    drawBoilOver(context, player.x + WIDTH / 2, player.y + HEIGHT / 2);
-    return;
-  }
-
-  context.save();
-  if (player.safe) context.globalAlpha = 0.5;   // see-through while it cannot be hit
-  context.translate(player.x + WIDTH / 2, player.y + HEIGHT);   // (0, 0) is now between its feet
-  if (isFlying) drawSteam();
-  drawLabel(label);
-  drawHeat(context, player.heat);
-  const puffStrength = player.reload / RELOAD_STEPS;
-  if (puffStrength > 0) drawMuzzlePuff(context, player.facing * 40, -HEIGHT / 2, puffStrength);
-
-  // Lean around the middle of the kettle, not around its feet
-  context.translate(0, -HEIGHT / 2);
-  context.rotate(player.vx / SPEED * MAX_TILT);
-  context.translate(0, HEIGHT / 2);
-
-  // A negative width turns the picture round. (60, 110) is the bottom centre of the picture.
-  context.scale(player.facing * KETTLE_SCALE, KETTLE_SCALE);
-  context.translate(-60, -110);
-  drawKettleBody(colour);
-  context.restore();
-}
-
 // ---- drawing the world
 
+const NAME_COLOUR = '#FFF7E3';
+const MY_NAME_COLOUR = '#FFC93C';   // so that you find yourself quickly
 const CAMERA_FOLLOW = 0.12;   // the part of the remaining distance that the camera moves each frame
 
 let scale = 1;           // screen pixels for one unit in the world
@@ -232,17 +137,44 @@ function moveCamera(player) {
   cameraX += (target - cameraX) * CAMERA_FOLLOW;
 }
 
-function drawWorld(players, shots, me) {
-  if (!background) return;   // the first resize has not happened yet
-  moveCamera(me);
+function drawBackground() {
   const offsetX = -Math.round(cameraX * scale);
   context.setTransform(1, 0, 0, 1, 0, 0);   // the background is already in screen pixels
   context.drawImage(background, offsetX, 0);
   context.setTransform(scale, 0, 0, scale, offsetX, 0);
-  for (const player of players) {
-    drawPlayer(player, playerName(player, me.id));
-  }
-  drawShots(context, shots);
+}
+
+// labelOf(player) returns { name, nameColour }
+function drawThings(players, shots, labelOf) {
+  effects.drawShots(context, shots);
+  for (const player of players) drawKettle(context, player, labelOf(player));
+  effects.drawParticles(context);
+}
+
+// ---- the picture behind the start screen
+
+// The words are on the left of a wide screen and at the bottom of a tall one.
+// The kettles fight in the part that is free. The result is a part of the whole screen, from 0 to 1.
+function freePartBesideMenu() {
+  const isWide = canvas.width > canvas.height;
+  return isWide
+    ? { x: 0.58, y: 0.1, width: 0.42, height: 0.75, zoom: 1.7 }
+    : { x: 0, y: 0.04, width: 1, height: 0.34, zoom: 1.3 };
+}
+
+function drawStartScreen(now, elapsed) {
+  const seconds = prefersStillPicture.matches ? 0.25 : now / 1000;
+  const { x, y, width, height, zoom } = freePartBesideMenu();
+  const demoScale = scale * zoom;   // these kettles are larger than in the game
+  const viewWidth = canvas.width / demoScale;
+  const viewHeight = canvas.height / demoScale;
+  const area = { x: x * viewWidth, y: y * viewHeight, width: width * viewWidth, height: height * viewHeight };
+  const { players, shots } = demoWorld(seconds, area);
+
+  effects.update(players, shots, elapsed);
+  drawBackground();
+  context.setTransform(demoScale, 0, 0, demoScale, 0, 0);
+  drawThings(players, shots, () => ({ name: '' }));
 }
 
 function statusMessage(playerCount) {
@@ -266,8 +198,12 @@ const LONGEST_GAP = 0.1;   // seconds. After a long pause, do not try to catch u
 
 const prediction = new Prediction();   // your kettle, online or alone
 const snapshots = new Snapshots();      // everyone else
-const NO_WORLD = { players: [], shots: [], winnerId: 0 };   // while you are alone
+const effects = new Effects();
+const prefersStillPicture = matchMedia('(prefers-reduced-motion: reduce)');
+const NO_WORLD = { players: [], shots: [], winnerId: 0, secondsToNextRound: 0 };   // while you are alone
 let lastFrameTime = 0;
+let wasMenuOpen = false;
+let myName = '';
 let unusedTime = 0;   // seconds that have passed but have not been played yet
 
 function runStep() {
@@ -288,37 +224,65 @@ function startOnline() {
 function receiveWorld(world) {
   snapshots.add(world);
   const me = world.players.find(player => player.id === net.myId);
-  if (me) prediction.correct(me);
+  if (!me) return;
+  prediction.correct(me);
+  myName = me.name;   // the server may have cleaned it
 }
 
 function frame(now) {
-  const elapsed = (now - lastFrameTime) / 1000;
+  requestAnimationFrame(frame);
+  const elapsed = Math.min(LONGEST_GAP, (now - lastFrameTime) / 1000);
   lastFrameTime = now;
-  unusedTime += Math.min(LONGEST_GAP, elapsed);
+  if (!background) return;   // the first resize has not happened yet
+  if (isMenuOpen() !== wasMenuOpen) effects.clear();   // the start screen has another scale
+  wasMenuOpen = isMenuOpen();
+  if (wasMenuOpen) drawStartScreen(now, elapsed);
+  else playFrame(elapsed);
+}
+
+function playFrame(elapsed) {
+  unusedTime += elapsed;
   while (unusedTime >= DT) {
     unusedTime -= DT;
     runStep();
   }
   snapshots.advance(elapsed);
 
-  const me = { ...prediction.drawnPlayer(), id: net.myId ?? 0 };
+  const me = { ...prediction.drawnPlayer(), id: net.myId ?? 0, name: myName };
   const world = net.online ? snapshots.world() : NO_WORLD;
   const others = world.players.filter(player => player.id !== me.id);
   const players = [...others, me];   // you are last, so that you are drawn in front
-  drawWorld(players, world.shots, me);
+  moveCamera(me);
+  effects.update(players, world.shots, elapsed);
+  drawBackground();
+  drawThings(players, world.shots, player => ({
+    name: player.name,
+    nameColour: player === me ? MY_NAME_COLOUR : NAME_COLOUR,
+  }));
   drawHeader(players, me);
   showScores(players, me.id);
-  showBanner(players, world.winnerId, me, me.id);
+  showBanner(me);
+  showResults(players, world, me.id);
   playSounds(players, world.winnerId, me);
-  requestAnimationFrame(frame);
 }
 
 new ResizeObserver(resize).observe(canvas);
-startMenu(roomCode => connect(roomCode, {
-  onWelcome: startOnline,
-  onWorld: receiveWorld,
-  onRefused: showRefused,
-}));
+startMenu({
+  joinRoom(roomCode, name) {
+    myName = name;
+    connect(roomCode, name, { onWelcome: startOnline, onWorld: receiveWorld, onRefused: showRefused });
+  },
+  practise(name) {
+    myName = name;
+    prediction.start();
+  },
+  endGame() {
+    releaseControls();
+    disconnect();
+    snapshots.clear();
+    showResults([], NO_WORLD, 0);   // forget the last round
+  },
+});
 requestAnimationFrame(now => {
   lastFrameTime = now;
   frame(now);

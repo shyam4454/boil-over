@@ -16,7 +16,7 @@ class BotTest {
         List<Player> players = new ArrayList<>();
         Random random = new Random(7);
         for (int i = 0; i < 4; i++) {
-            Player player = new Player(i + 1, true);
+            Player player = new Player(i + 1, true, "Bot");
             player.x = 200 + 600 * i;
             players.add(player);
             bots.add(new Bot(player, random));

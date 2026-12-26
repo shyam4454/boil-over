@@ -2,7 +2,9 @@
 
 A multiplayer browser game. Kettles with steam jetpacks fight in a kitchen. Create a game, send the link, and play on a phone, tablet or computer. Bots can fill the empty places.
 
-Flying and shooting use the same water, so every attack leaves you less water to escape. Three hits make a kettle boil over. The first to five points wins the round.
+**Play it now: https://boil-over.onrender.com** (the first start can take a minute, because the free server sleeps)
+
+Flying and shooting use the same water, so every attack leaves you less water to escape. Three hits make a kettle boil over. The first to five points wins the round. Then everyone can press Replay, or wait 15 seconds.
 
 ## Run it
 
@@ -19,6 +21,7 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 | Move | A and D, or arrows | Left thumb: drag sideways |
 | Drop through a shelf | S or down arrow | Left thumb: drag down |
 | Shoot | F, J, Enter or a mouse click | Right thumb: press |
+| Replay after a round | R | Press the button |
 
 ## How it works
 
@@ -32,15 +35,18 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 
 | File | What it does |
 | --- | --- |
-| `client/game.js` | Controls, the browser's loop and drawing the kettles |
+| `client/game.js` | Controls and the browser's loop |
 | `client/movement.js` | The movement rules in JavaScript |
 | `client/net.js` | Messages, and connecting again after a problem |
 | `client/prediction.js`, `client/snapshots.js` | Hide internet delay |
-| `client/menu.js`, `client/scene.js`, `client/sound.js`, `client/kitchen.js` | Start screen, scores, sound and the kitchen |
+| `client/kettle.js`, `client/effects.js`, `client/kitchen.js` | Draw the kettles, the shots and steam, and the kitchen |
+| `client/menu.js`, `client/name.js`, `client/demo.js` | Start screen, your name, and the small fight behind it |
+| `client/scene.js`, `client/results.js`, `client/sound.js` | Scores, the Replay panel and sound |
 | `server/boilover/PlaySocket.java` | The network side: joining, limits and sending |
 | `server/boilover/Rooms.java`, `Room.java` | All rooms, and one room with its players |
 | `server/boilover/GameLoop.java`, `TickTimer.java` | Runs the ticks and measures them |
 | `server/boilover/Movement.java`, `Fight.java`, `Bot.java` | The rules, the shots and scores, and the bots |
+| `server/boilover/PlayerName.java` | Cleans the names that browsers send |
 | `server/boilover/InputQueue.java`, `Connection.java`, `MessageLimit.java` | Safe hand-over between threads, and protection |
 | `config/application.properties` | The port and every limit |
 | `tests/boilover` | Automated tests |
@@ -49,11 +55,11 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 
 Browser to server, 60 times a second: the numbers of the held buttons, added together.
 
-| Button | Left | Right | Fly | Down | Shoot |
-| --- | --- | --- | --- | --- | --- |
-| Number | 1 | 2 | 4 | 8 | 16 |
+| Button | Left | Right | Fly | Down | Shoot | Replay |
+| --- | --- | --- | --- | --- | --- | --- |
+| Number | 1 | 2 | 4 | 8 | 16 | 32 |
 
-So flying right is `6`. The server answers once with `{"type":"welcome","id":2}`, and then 20 times a second with a `world` message: the tick, the winner of the round, all players and all shots. For each player, `inputsUsed` says how many of its messages the server has used.
+So flying right is `6`. The room and your name are in the address, for example `/play?room=K7RMW2QX&name=Whistler`. The server answers once with `{"type":"welcome","id":2}`, and then 20 times a second with a `world` message: the tick, the winner of the round, the seconds until the next round, all players and all shots. For each player, `inputsUsed` says how many of its messages the server has used.
 
 If you cannot join, the only message is `{"type":"refused","reason":"full"}`, or the reason `not-found`. The browser connects again by itself after 5 seconds without any message.
 

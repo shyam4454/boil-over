@@ -68,7 +68,7 @@ export class Snapshots {
   // The world at the moment that we draw now.
   world() {
     const [older, newer] = this.list;
-    if (!older) return { players: [], shots: [], winnerId: 0 };
+    if (!older) return { players: [], shots: [], winnerId: 0, secondsToNextRound: 0 };
     if (!newer) return older;   // the next message is late, so wait at the last known place
 
     const part = (this.drawnTick - older.tick) / (newer.tick - older.tick);
@@ -77,6 +77,7 @@ export class Snapshots {
       players: mixLists(older.players, newer.players, safePart, playerBetween),
       shots: mixLists(older.shots, newer.shots, safePart, shotBetween),
       winnerId: older.winnerId,
+      secondsToNextRound: older.secondsToNextRound,
     };
   }
 }

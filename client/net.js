@@ -30,16 +30,19 @@ export async function createRoom({ withBots }) {
 
 let socket = null;
 let failedAttempts = 0;
+let retryTimer = null;
+let closeCurrent = () => {};
 
 // Joins a room, and joins again by itself if the connection drops.
 // handlers.onWelcome()       you have joined
 // handlers.onWorld(world)    new positions arrived
 // handlers.onRefused(reason) you cannot join: 'full' or 'not-found'
-export function connect(roomCode, handlers) {
+export function connect(roomCode, name, handlers) {
   if (net.status === 'alone') net.status = 'connecting';
   // A page opened with https is allowed to use only the secure kind of WebSocket, wss
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const newSocket = new WebSocket(`${protocol}//${location.host}/play?room=${encodeURIComponent(roomCode)}`);
+  const values = `room=${encodeURIComponent(roomCode)}&name=${encodeURIComponent(name)}`;
+  const newSocket = new WebSocket(`${protocol}//${location.host}/play?${values}`);
   socket = newSocket;
 
   let isFinished = false;
@@ -51,12 +54,13 @@ export function connect(roomCode, handlers) {
     net.myId = null;
     newSocket.close();
   }
+  closeCurrent = finish;
 
   function reconnect() {
     if (isFinished) return;
     finish();
     net.status = 'lost';
-    setTimeout(() => connect(roomCode, handlers), nextRetryDelay());
+    retryTimer = setTimeout(() => connect(roomCode, name, handlers), nextRetryDelay());
   }
 
   const silenceCheck = setInterval(() => {
@@ -84,6 +88,14 @@ export function connect(roomCode, handlers) {
 
   // This also runs when the server cannot be reached at all
   newSocket.addEventListener('close', reconnect);
+}
+
+// Leaves the room on purpose, so it does not connect again.
+export function disconnect() {
+  clearTimeout(retryTimer);
+  closeCurrent();
+  failedAttempts = 0;
+  net.status = 'alone';
 }
 
 function handleMessage(message, handlers) {

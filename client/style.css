@@ -71,6 +71,23 @@ canvas {
   text-align: center;
 }
 
+/* After a round */
+#results {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(340px, 86%);
+  padding: 20px 24px;
+  border: 3px solid var(--yellow);
+  border-radius: 18px;
+  background: rgb(15 46 48 / 0.94);
+  text-align: center;
+}
+#results h2 { margin: 0 0 14px; color: var(--yellow); font-size: 32px; line-height: 1.1; overflow-wrap: anywhere; }
+#results button { width: 100%; font-size: 19px; }
+#results p { margin: 12px 0 0; font-size: 15px; }
+
 /* Buttons are at least 44 pixels high, which is easy to press with a thumb. */
 button {
   min-height: 44px;
@@ -88,35 +105,94 @@ button:disabled { opacity: 0.6; cursor: default; }
 .main-button { border-color: var(--yellow); background: var(--yellow); color: var(--dark); }
 .main-button:hover { background: #FFDB7A; }
 
-/* The start screen lies on top of the kitchen. */
+/* The start screen. The kettles fight on the right, so the words stay on the darker left side. */
+.menu-open header, .menu-open #scores, .menu-open #banner, .menu-open #results { display: none; }
 #menu {
   position: absolute;
   inset: 0;
-  margin: auto;
-  width: min(360px, calc(100% - 32px));
-  height: fit-content;
-  max-height: calc(100% - 16px);
+  display: flex;
+  align-items: center;
   overflow: auto;
-  display: grid;
-  gap: 12px;
-  padding: 24px;
-  border-radius: 16px;
-  background: var(--panel);
-  text-align: center;
+  padding: 24px max(24px, env(safe-area-inset-right)) 24px max(6vw, env(safe-area-inset-left));
+  background: linear-gradient(90deg, rgb(15 46 48 / 0.96) 30%, rgb(15 46 48 / 0.75) 46%, transparent 62%);
 }
-#menu h2 { margin: 0; font-size: 30px; color: var(--yellow); }
+.menu-words { width: min(430px, 100%); margin: auto 0; display: grid; gap: 18px; }
 #menu p { margin: 0; font-weight: 500; }
+#menu h2 {
+  margin: 0;
+  color: var(--yellow);
+  font-size: clamp(56px, 9vw, 104px);
+  font-weight: 900;
+  line-height: 0.88;
+  letter-spacing: -0.04em;
+  text-shadow: 0 5px 0 #B4552A;
+}
+#menu .tagline { font-size: 20px; font-weight: 700; text-wrap: balance; }
 #menu-message { color: var(--yellow); }
 #menu-message:empty { display: none; }
+
+.menu-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.menu-buttons .main-button { grid-column: 1 / -1; min-height: 56px; font-size: 19px; }
+
+.name { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+#name {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid var(--water);
+  border-radius: 10px;
+  background: var(--dark);
+  color: var(--cream);
+  font: inherit;   /* at least 16 pixels, or an iPhone zooms in */
+}
+#name:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+.how-to { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; margin: 0; }
+.how-to dt { color: var(--water); font-size: 14px; }
+.how-to dd { margin: 4px 0 0; font-size: 15px; }
+kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 1px 6px;
+  border: 2px solid var(--cream);
+  border-bottom-width: 4px;
+  border-radius: 6px;
+  font: inherit;
+  text-align: center;
+}
+#menu .rules { font-size: 14px; }
 
 /* Show the help that fits the device. */
 .touch-help, .turn-phone { display: none; }
 @media (pointer: coarse) {
   .keyboard-help { display: none; }
   .touch-help { display: inline; }
+  .how-to .touch-help { display: block; }
 }
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
   #menu .turn-phone { display: block; }
+}
+
+/* On a tall screen the kettles fight above the words. */
+@media (orientation: portrait) {
+  #menu {
+    align-items: flex-end;
+    padding: 24px 24px max(24px, env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, rgb(15 46 48 / 0.96) 52%, rgb(15 46 48 / 0.7) 62%, transparent 72%);
+  }
+  .menu-words { margin: 0 auto; }
+  /* The start screen has already shown the name and the keys, so keep the bar small */
+  .help, header h1 { display: none !important; }
+  .water { flex: 1; }
+  #tank { flex: 1; }
+  header { gap: 6px 10px; }
+  header button { padding: 6px 10px; font-size: 14px; }
+}
+
+/* An old, small phone has space only for the most important words. */
+@media (orientation: portrait) and (max-height: 640px) {
+  #menu .rules, #menu .turn-phone { display: none; }
 }
 
 /* A phone on its side has little height, so keep the bar on one short line. */
@@ -125,6 +201,10 @@ button:disabled { opacity: 0.6; cursor: default; }
   h1 { font-size: 18px; }
   .help { display: none !important; }
   #tank { width: 90px; }
-  #menu { gap: 8px; padding: 14px; }
-  #menu h2 { font-size: 22px; }
+  #menu { padding-top: 10px; padding-bottom: 10px; }
+  .menu-words { gap: 10px; }
+  #menu h2 { font-size: 46px; text-shadow: 0 3px 0 #B4552A; }
+  #menu .tagline { font-size: 15px; }
+  .menu-buttons .main-button { min-height: 44px; font-size: 16px; }
+  #menu .rules { display: none; }
 }

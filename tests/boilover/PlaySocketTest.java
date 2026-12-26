@@ -89,6 +89,14 @@ class PlaySocketTest {
     }
 
     @Test
+    void playersKeepTheNameThatTheyChose() throws Exception {
+        room += "&name=Zo%C3%AB%20%3Cb%3E";
+        Browser browser = connect();
+        browser.nextMessage();
+        assertTrue(browser.nextMessage().contains("\"name\":\"Zoë b\""));
+    }
+
+    @Test
     void anExtraPlayerIsToldThatTheRoomIsFull() throws Exception {
         connect().nextMessage();
         connect().nextMessage();

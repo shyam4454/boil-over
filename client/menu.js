@@ -1,27 +1,47 @@
-// The start screen and the invite button. The game itself is in game.js.
+// The start screen, the invite button and the End game button. The game itself is in game.js.
 import { createRoom } from './net.js';
+import { loadName, saveName } from './name.js';
 
 const menu = document.getElementById('menu');
 const menuMessage = document.getElementById('menu-message');
+const startForm = document.getElementById('start-form');
+const nameBox = document.getElementById('name');
 const createButton = document.getElementById('create');
 const botsButton = document.getElementById('bots');
 const practiseButton = document.getElementById('practise');
 const inviteButton = document.getElementById('invite');
+const endButton = document.getElementById('end');
 
 const REFUSED_MESSAGES = {
   full: 'That game is full. You can create a new one.',
   'not-found': 'That game has ended. You can create a new one.',
 };
 
+// The page hides the game bar and the scores while the menu is open. See style.css.
+function setMenuOpen(isOpen) {
+  menu.hidden = !isOpen;
+  document.body.classList.toggle('menu-open', isOpen);
+}
+
+export function isMenuOpen() {
+  return !menu.hidden;
+}
+
 function openMenu(message) {
+  // A friend who opens an invite link needs only one button
+  const isInvited = roomInAddress() !== null;
+  createButton.textContent = isInvited ? 'Join game' : 'Play with friends';
+  botsButton.hidden = isInvited;
+  practiseButton.hidden = isInvited;
+
   menuMessage.textContent = message;
-  menu.hidden = false;
+  setMenuOpen(true);
   inviteButton.hidden = true;
   createButton.focus();
 }
 
 function closeMenu() {
-  menu.hidden = true;
+  setMenuOpen(false);
   document.getElementById('game').focus();   // so that the keys work at once
 }
 
@@ -59,12 +79,19 @@ export function showRefused(reason) {
   openMenu(REFUSED_MESSAGES[reason]);
 }
 
-// The game calls this once. joinRoom(code) must connect to that room.
-export function startMenu(joinRoom) {
+// Puts the name that will really be used back into the box, and returns it.
+function chosenName() {
+  nameBox.value = saveName(nameBox.value);
+  return nameBox.value;
+}
+
+// The game calls this once, with what to do for each choice:
+// joinRoom(code, name), practise(name) and endGame().
+export function startMenu({ joinRoom, practise, endGame }) {
   function enter(code) {
-    inviteButton.hidden = false;
     closeMenu();
-    joinRoom(code);
+    inviteButton.hidden = false;
+    joinRoom(code, chosenName());
   }
 
   async function createAndEnter(options) {
@@ -81,12 +108,25 @@ export function startMenu(joinRoom) {
     }
   }
 
-  createButton.addEventListener('click', () => createAndEnter({ withBots: false }));
+  // The main button, or Enter in the name box
+  startForm.addEventListener('submit', event => {
+    event.preventDefault();   // do not load the page again
+    const code = roomInAddress();
+    if (code) enter(code);
+    else createAndEnter({ withBots: false });
+  });
   botsButton.addEventListener('click', () => createAndEnter({ withBots: true }));
-  practiseButton.addEventListener('click', closeMenu);
+  practiseButton.addEventListener('click', () => {
+    closeMenu();
+    practise(chosenName());
+  });
   inviteButton.addEventListener('click', copyInviteLink);
+  endButton.addEventListener('click', () => {
+    endGame();
+    setRoomInAddress(null);
+    openMenu('');
+  });
 
-  const code = roomInAddress();
-  if (code) enter(code);
-  else openMenu('');
+  nameBox.value = loadName();
+  openMenu('');
 }

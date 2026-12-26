@@ -18,6 +18,8 @@ class FightTest {
 
     @BeforeEach
     void placePlayers() {
+        shooter.isNew = false;
+        target.isNew = false;
         shooter.safeTicks = 0;
         target.safeTicks = 0;
         shooter.x = 400;
@@ -76,14 +78,47 @@ class FightTest {
     }
 
     @Test
-    void fivePointsWinAndANewRoundStarts() {
+    void newPlayersStartApart() {
+        shooter.isNew = true;
+        target.isNew = true;
+        fight.step(players);
+        assertTrue(Math.abs(shooter.x - target.x) > 1000);
+        assertTrue(target.isSafe());
+    }
+
+    private void winTheRound() {
         shooter.score = Fight.POINTS_TO_WIN - 1;
         target.heat = Fight.HITS_TO_BOIL_OVER - 1;
         shootAndWait();
         assertSame(shooter, fight.winner());
-        for (int i = 0; i < Fight.PAUSE_TICKS; i++) fight.step(players);
+    }
+
+    @Test
+    void aNewRoundStartsByItself() {
+        winTheRound();
+        for (int i = 0; i < Fight.LONGEST_PAUSE_TICKS; i++) fight.step(players);
         assertNull(fight.winner());
+        assertEquals(0, fight.secondsToNextRound());
         assertEquals(0, shooter.score);
         assertFalse(target.isKnockedOut());
+    }
+
+    @Test
+    void aNewRoundStartsAtOnceWhenEveryoneWantsAReplay() {
+        winTheRound();
+        shooter.buttons = Fight.REPLAY;
+        fight.step(players);
+        assertSame(shooter, fight.winner());   // still waiting for the other player
+        target.buttons = Fight.REPLAY;
+        fight.step(players);
+        assertNull(fight.winner());
+    }
+
+    @Test
+    void botsDoNotHoldUpAReplay() {
+        winTheRound();
+        shooter.buttons = Fight.REPLAY;
+        fight.step(List.of(shooter, new Player(100, true, "Bot 1")));
+        assertNull(fight.winner());
     }
 }

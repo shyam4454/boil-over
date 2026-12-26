@@ -24,8 +24,8 @@ class Room {
 
     static final int TICKS_PER_SECOND = 60;
     private static final int TICKS_PER_WORLD_MESSAGE = 3;   // 60 / 3 = 20 messages a second
-    private static final int ALL_BUTTONS = 
-        Movement.LEFT | Movement.RIGHT | Movement.FLY | Movement.DOWN | Movement.SHOOT;
+    private static final int ALL_BUTTONS =
+        Movement.LEFT | Movement.RIGHT | Movement.FLY | Movement.DOWN | Movement.SHOOT | Fight.REPLAY;
 
     private static final Logger log = LoggerFactory.getLogger(Room.class);
 
@@ -51,10 +51,11 @@ class Room {
      * A browser has connected. It is synchronized so that two browsers cannot both take the last place,
      * and nobody can join a room while it is being closed.
      */
-    synchronized JoinResult join(Connection connection) {
+    synchronized JoinResult join(Connection connection, String wantedName) {
         if (closed) return JoinResult.CLOSED;
         if (players.size() >= maxPlayers) return JoinResult.FULL;
-        Player player = new Player(firstFreeId());
+        int id = firstFreeId();
+        Player player = new Player(id, false, PlayerName.clean(wantedName, "Player " + id));
         // Send the welcome before adding the player, so that it always arrives before the first world message
         connection.send(Messages.welcome(player.id));
         players.put(connection, player);
