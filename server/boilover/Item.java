@@ -12,9 +12,13 @@ record Item(long id, Kind kind, double x, double y) {
         BOUNCY(Weapon.BOUNCY),
         JET(Weapon.JET),
         PEAS(Weapon.PEAS),
+        GRAPES(Weapon.GRAPES),
         TOAST(Weapon.TOAST),
+        SOAP(Weapon.SOAP),
         /** Only in the fridge. See Items. */
-        FREEZE(Weapon.FREEZE);
+        FREEZE(Weapon.FREEZE),
+        /** Only in front of the pictures. See Items. */
+        TACKS(Weapon.TACKS);
 
         /** Null if this item is not a weapon. */
         final Weapon weapon;

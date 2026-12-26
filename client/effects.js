@@ -5,8 +5,9 @@
 import { WIDTH, HEIGHT } from './movement.js';
 import { colourOf, OUTLINE } from './kettle.js';
 import { Blasts } from './blasts.js';
-import { ITEM_LOOKS, drawToast, drawIceCube } from './items.js';
-import { playPickUp, playBlock, playFreeze, playBurst } from './sound.js';
+import { PanBlocks } from './pan-blocks.js';
+import { ITEM_LOOKS, drawToast, drawIceCube, drawSoap, drawTack, drawGrape } from './items.js';
+import { playPickUp, playBlock, playFreeze, playSlip, playBurst } from './sound.js';
 
 const FULL_CIRCLE = Math.PI * 2;
 const MOST_PARTICLES = 200;   // keeps old phones fast
@@ -30,7 +31,10 @@ const ROUND_FRONT = 0.14;    // the part of the length that is round
 const LOOSE_DROPS = 5;
 const WISPS = 4;
 const PEA_GREEN = '#7FD06B';
+const GRAPE_VIOLET = '#8E4FC4';
 const ICE_BLUE = '#BDEBFF';
+const SOAP_PINK = '#FFD3E4';
+const TACK_RED = '#E2353A';
 
 // How each weapon stretches the stream: [length, height]. The sizes fit those in Weapon.java.
 const SHOT_SCALES = {
@@ -110,6 +114,23 @@ export function drawShot(context, shot) {
     context.restore();
     return;
   }
+  if (shot.weapon === 'SOAP') {
+    drawSoap(context, 1.1);
+    context.restore();
+    return;
+  }
+  if (shot.weapon === 'TACKS') {
+    context.scale(shot.direction, 1);
+    drawFlyingTack(context);
+    context.restore();
+    return;
+  }
+  if (shot.weapon === 'GRAPES') {
+    context.scale(shot.direction, 1);
+    drawFlyingGrape(context);
+    context.restore();
+    return;
+  }
   if (shot.weapon === 'PEAS') {
     context.scale(shot.direction, 1);
     drawPea(context);
@@ -120,6 +141,20 @@ export function drawShot(context, shot) {
   context.scale(shot.direction * length, height);   // less than 0 turns the picture round
   drawStream(context, shot.x, colourOf(shot.ownerId));
   context.restore();
+}
+
+function drawFlyingTack(context) {
+  context.fillStyle = 'rgba(255,255,255,0.45)';   // thin lines show how fast it is
+  for (const y of [-6, 0, 6]) context.fillRect(-58, y - 1, y === 0 ? 40 : 26, 2);
+  drawTack(context, 1.15);
+}
+
+function drawFlyingGrape(context) {
+  context.fillStyle = 'rgba(142,79,196,0.35)';   // a short violet streak
+  context.beginPath();
+  context.ellipse(-14, 0, 14, 5, 0, 0, FULL_CIRCLE);
+  context.fill();
+  drawGrape(context, 0, 0, 9);
 }
 
 function drawPea(context) {
@@ -142,7 +177,10 @@ function drawPea(context) {
 
 function splashColour(shot) {
   if (shot.weapon === 'PEAS') return PEA_GREEN;
+  if (shot.weapon === 'GRAPES') return GRAPE_VIOLET;
   if (shot.weapon === 'FREEZE') return ICE_BLUE;
+  if (shot.weapon === 'SOAP') return SOAP_PINK;
+  if (shot.weapon === 'TACKS') return TACK_RED;
   return colourOf(shot.ownerId);
 }
 
@@ -154,6 +192,7 @@ export class Effects {
   constructor({ canShake, isSilent = false }) {
     this.isSilent = isSilent;
     this.canShake = canShake;   // false for people who asked their device for less motion
+    this.panBlocks = new PanBlocks();
     this.blasts = new Blasts(blast => this.addBurst(blast));
     this.clear();
   }
@@ -162,6 +201,7 @@ export class Effects {
     this.particles = [];
     this.texts = [];
     this.blasts.clear();
+    this.panBlocks.clear();
     this.shakeLeft = 0;     // seconds
     this.lastShots = [];
     this.lastItems = [];
@@ -177,6 +217,7 @@ export class Effects {
     this.lastItems = items;
     this.lastPlayers = new Map(players.map(player => [player.id, player]));
     this.blasts.update(seconds);
+    this.panBlocks.update(seconds);
     this.moveParticles(seconds);
     this.moveTexts(seconds);
     this.shakeLeft = Math.max(0, this.shakeLeft - seconds);
@@ -190,6 +231,10 @@ export class Effects {
   shake() {
     const strength = this.shakeLeft / SHAKE_SECONDS * SHAKE_DISTANCE;
     return { x: randomBetween(-strength, strength), y: randomBetween(-strength, strength) };
+  }
+
+  panSwingOf(playerId) {
+    return this.panBlocks.swingOf(playerId);
   }
 
   drawTexts(context) {
@@ -208,6 +253,7 @@ export class Effects {
 
   drawParticles(context) {
     this.blasts.draw(context);
+    this.panBlocks.draw(context);
     for (const particle of this.particles) {
       const partLeft = 1 - particle.age / particle.life;
       context.globalAlpha = particle.strength * partLeft;
@@ -246,9 +292,10 @@ export class Effects {
     const x = player.x + WIDTH / 2;
     const y = player.y + HEIGHT / 2;
     const hasMovedNormally = Math.abs(player.x - before.x) < LARGEST_MOVE;
-    if (player.pan < before.pan && !player.knockedOut && hasMovedNormally) this.addBlock(x + player.facing * 40, y);
+    if (player.pan < before.pan && !player.knockedOut && hasMovedNormally) this.addBlock(player, x + player.facing * 48, y);
 
     if (player.frozen > 0 && before.frozen === 0) this.addFreeze(x, y);
+    if (player.flipped > 0 && before.flipped === 0) this.addSlip(x, y);
 
     const boiledOver = player.knockedOut && !before.knockedOut;
     if (!boiledOver && player.heat <= before.heat) return;
@@ -263,9 +310,9 @@ export class Effects {
     if (player.id === myId) this.feelHit();
   }
 
-  addBlock(x, y) {
-    this.addText('Blocked!', '#FFFFFF', x, y - 50);
-    this.addDrops(x, y, 8, 300, '#FFC93C');   // sparks
+  addBlock(player, x, y) {
+    this.addText('CLANG!', '#FFC93C', x, y - 50);
+    this.panBlocks.add(player.id, x, y, player.facing);
     playBlock();
   }
 
@@ -273,6 +320,12 @@ export class Effects {
     this.addText('Frozen!', ICE_BLUE, x, y - 50);
     this.addDrops(x, y, 12, 260, ICE_BLUE);
     playFreeze();
+  }
+
+  addSlip(x, y) {
+    this.addText('Whoops!', SOAP_PINK, x, y - 50);
+    this.addDrops(x, y + HEIGHT / 2, 14, 240, SOAP_PINK);   // foam
+    playSlip();
   }
 
   feelHit() {

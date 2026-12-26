@@ -8,7 +8,7 @@ const KEEP_ERROR = 0.85;     // the part of a visible error that is left after e
 const LARGEST_SLIDE = 200;   // for a larger error, jump. A long slide through shelves looks worse.
 
 // Decided only by the server. We never guess these.
-const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, knockedOutBy: 0, safe: false, weapon: 'DROP', pan: 0, frozen: 0 };
+const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, knockedOutBy: 0, safe: false, weapon: 'DROP', pan: 0, frozen: 0, flipped: 0 };
 
 export class Prediction {
   constructor() {
@@ -45,10 +45,12 @@ export class Prediction {
     this.errorY *= KEEP_ERROR;
   }
 
-  // The same as move() in Player.java. A frozen kettle cannot use its buttons.
+  // The same as move() in Player.java. A helpless kettle cannot use its buttons.
   move(buttons) {
-    step(this.player, this.player.frozen > 0 ? 0 : buttons);
+    const isHelpless = this.player.frozen > 0 || this.player.flipped > 0;
+    step(this.player, isHelpless ? 0 : buttons);
     if (this.player.frozen > 0) this.player.frozen--;
+    if (this.player.flipped > 0) this.player.flipped--;
   }
 
   // Compares our guess with the server's answer.

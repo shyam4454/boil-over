@@ -2,9 +2,11 @@ package boilover;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,11 +36,16 @@ class Room {
     /** The question is 0 for this many ticks, then 1, and so on. client/net.js works it out from the tick. */
     static final int TICKS_PER_QUESTION = 2 * TICKS_PER_SECOND;
 
+    /** How long we remember a player who has gone, for example because a phone lost its signal. */
+    static final Duration MEMORY_OF_PLAYERS = Duration.ofMinutes(2);
+
     private static final Logger log = LoggerFactory.getLogger(Room.class);
 
     final String code;
+    final String creator;   // the address that made this room. See ClientAddress.
     private final int maxPlayers;
     private final Map<Connection, Player> players = new ConcurrentHashMap<>();
+    private final Map<String, LeftPlayer> leftPlayers = new LinkedHashMap<>();   // by key, oldest first. Same rule as below.
     private boolean closed;      // used only in synchronized methods
     private long emptySince;     // used only in synchronized methods. System.nanoTime()
 
@@ -47,8 +54,13 @@ class Room {
     private final Bots bots;
     private long ticks;
 
-    Room(String code, int maxPlayers, BotLevel botLevel, long now) {
+    /** Somebody who has gone but may come back. The score counts only in the same round. */
+    private record LeftPlayer(Player player, int round, long leftAt) {
+    }
+
+    Room(String code, String creator, int maxPlayers, BotLevel botLevel, long now) {
         this.code = code;
+        this.creator = creator;
         this.maxPlayers = maxPlayers;
         this.emptySince = now;
         Random random = new Random();
@@ -57,22 +69,63 @@ class Room {
     }
 
     /**
-     * A browser has connected. It is synchronized so that two browsers cannot both take the last place,
+     * A browser has connected. The key is empty the first time. A browser that comes back sends the key from
+     * its welcome message, and gets its number and its score again.
+     *
+     * It is synchronized so that two browsers cannot both take the last place,
      * and nobody can join a room while it is being closed.
      */
-    synchronized JoinResult join(Connection connection, String wantedName) {
+    synchronized JoinResult join(Connection connection, String wantedName, String key, long now) {
         if (closed) return JoinResult.CLOSED;
+        forgetOldPlayers(now);
+        // We may not know yet that the old connection is dead. Its place now belongs to the new one.
+        Connection oldConnection = connectionOf(key);
+        if (oldConnection != null) leave(oldConnection, now);
         if (players.size() >= maxPlayers) return JoinResult.FULL;
-        int id = firstFreeId();
-        Player player = new Player(id, false, PlayerName.clean(wantedName, "Player " + id));
+
+        LeftPlayer before = leftPlayers.remove(key);
+        Player player = before == null ? newPlayer(wantedName) : playerAgain(before);
         // Send the welcome before adding the player, so that it always arrives before the first world message
-        connection.send(Messages.welcome(player.id));
+        connection.send(Messages.welcome(player.id, player.key));
         players.put(connection, player);
-        log.info("Room {}: player {} joined. Playing now: {}", code, player.id, players.size());
+        log.info("Room {}: player {} {}. Playing now: {}",
+            code, player.id, before == null ? "joined" : "came back", players.size());
         return JoinResult.JOINED;
     }
 
-    /** Small numbers are used again, so that everyone in a room has a different colour. */
+    private Player newPlayer(String wantedName) {
+        int id = firstFreeId();
+        String key = UUID.randomUUID().toString();   // Java makes it so that nobody can guess it
+        return new Player(id, false, PlayerName.clean(wantedName, "Player " + id), key);
+    }
+
+    /**
+     * A new object, because the game loop may still be using the old one for this tick.
+     * The new browser connection also counts its presses from zero.
+     */
+    private Player playerAgain(LeftPlayer before) {
+        Player old = before.player();
+        Player player = new Player(old.id, false, old.name, old.key);
+        if (before.round() == fight.round()) player.score = old.score;
+        return player;
+    }
+
+    /** Returns null if nobody who is playing has this key. */
+    private Connection connectionOf(String key) {
+        for (Map.Entry<Connection, Player> entry : players.entrySet()) {
+            if (entry.getValue().key.equals(key)) return entry.getKey();
+        }
+        return null;
+    }
+
+    private void forgetOldPlayers(long now) {
+        leftPlayers.values().removeIf(left -> now - left.leftAt() >= MEMORY_OF_PLAYERS.toNanos());
+    }
+
+    /**
+     * Small numbers are used again, so that everyone in a room has a different colour.
+     * The number of a player who may come back stays free for them.
+     */
     private int firstFreeId() {
         int id = 1;
         while (isUsed(id)) id++;
@@ -80,7 +133,8 @@ class Room {
     }
 
     private boolean isUsed(int id) {
-        return players.values().stream().anyMatch(player -> player.id == id);
+        return players.values().stream().anyMatch(player -> player.id == id)
+            || leftPlayers.values().stream().anyMatch(left -> left.player().id == id);
     }
 
     /** A browser sent the buttons for one of its steps, for example "5". */
@@ -99,12 +153,20 @@ class Room {
         if (player != null) player.inputs.add(number & ALL_BUTTONS);
     }
 
-    /** A browser has gone. */
-    synchronized void leave(Connection connection) {
+    /** A browser has gone. We remember its player for a while. */
+    synchronized void leave(Connection connection, long now) {
         Player player = players.remove(connection);
         if (player == null) return;
-        if (players.isEmpty()) emptySince = System.nanoTime();
+        if (players.isEmpty()) emptySince = now;
+        leftPlayers.put(player.key, new LeftPlayer(player, fight.round(), now));
+        // Somebody who joins and leaves again and again must not fill our memory
+        if (leftPlayers.size() > maxPlayers) leftPlayers.remove(leftPlayers.keySet().iterator().next());
         log.info("Room {}: player {} left. Playing now: {}", code, player.id, players.size());
+    }
+
+    /** How long nobody has been here. 0 while somebody is playing. */
+    synchronized long emptyNanos(long now) {
+        return players.isEmpty() ? now - emptySince : 0;
     }
 
     /** Closes this room if nobody has been here for this long. Returns true if it is now closed. */

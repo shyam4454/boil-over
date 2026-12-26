@@ -116,6 +116,21 @@ class FightTest {
     }
 
     @Test
+    void aBunchOfGrapesHurtsMoreFromCloseBy() {
+        shooter.weapon = Weapon.GRAPES;
+        shooter.weaponTicks = 1000;
+        target.x = 700;
+        shootAndWait();
+        int heatFromFarAway = target.heat;
+        target.heat = 0;
+        target.vx = 0;
+        target.x = 480;
+        shootAndWait();
+        assertTrue(target.heat > heatFromFarAway, target.heat + " and " + heatFromFarAway);
+        assertFalse(target.isKnockedOut());   // one bunch is never enough
+    }
+
+    @Test
     void aFrozenKettleCannotMoveOrShootForAWhile() {
         shooter.weapon = Weapon.FREEZE;
         shooter.weaponTicks = 100;
@@ -134,6 +149,45 @@ class FightTest {
         assertEquals(x, target.x);
         target.move();
         assertTrue(target.shotFired && target.x > x);
+    }
+
+    @Test
+    void soapWaitsOnTheGroundAndFlipsWhoeverSlipsOnIt() {
+        target.x = 2000;
+        shooter.weapon = Weapon.SOAP;
+        shooter.weaponTicks = 100;
+        shootAndWait();
+        for (int i = 0; i < 60; i++) fight.step(players);
+        Shot soap = fight.shots().getFirst();
+        assertTrue(soap.hasLanded());
+        assertEquals(Weapon.DROP, shooter.weapon);   // one soap from one item
+
+        shooter.x = soap.x - Player.WIDTH / 2;
+        fight.step(players);
+        assertEquals(0, shooter.flippedTicks);       // your own soap does nothing to you
+
+        target.x = soap.x - Player.WIDTH / 2;
+        target.panBlocks = 1;
+        target.facing = -1;                          // a pan does not help against something on the ground
+        fight.step(players);
+        assertEquals(Fight.FLIP_TICKS, target.flippedTicks);
+        assertEquals(1, target.heat);
+        assertTrue(fight.shots().isEmpty());
+
+        target.buttons = Movement.SHOOT;
+        target.move();
+        assertFalse(target.shotFired);
+    }
+
+    @Test
+    void twoTacksBoilAKettleOver() {
+        shooter.weapon = Weapon.TACKS;
+        shooter.weaponTicks = 1000;
+        shootAndWait();
+        assertFalse(target.isKnockedOut());
+        target.x = 600;
+        shootAndWait();
+        assertTrue(target.isKnockedOut());
     }
 
     @Test

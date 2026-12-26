@@ -17,6 +17,17 @@ class InputQueueTest {
     }
 
     @Test
+    void letsGoOfTheButtonsAfterALongSilence() {
+        InputQueue inputs = new InputQueue();
+        inputs.add(4);
+        inputs.next();
+        for (int i = 0; i < InputQueue.LONGEST_REPEAT; i++) assertEquals(4, inputs.next());
+        assertEquals(0, inputs.next());
+        inputs.add(2);
+        assertEquals(2, inputs.next());
+    }
+
+    @Test
     void dropsAndCountsTheOldestWhenFull() {
         InputQueue inputs = new InputQueue();
         for (int i = 1; i <= InputQueue.LIMIT + 2; i++) inputs.add(i);

@@ -1,6 +1,6 @@
 // Measures how many rooms one server can run. Each room has one real connection and four bots.
 // 1. Start the server with space for many rooms:
-//      java -jar target/boil-over.jar --boilover.max-rooms=2000
+//      java -jar target/boil-over.jar --boilover.max-rooms=2000 --boilover.max-rooms-per-address=2000
 // 2. Run:  node tools/load-test.mjs 100     (for more than 100 rooms, run it several times at once)
 //    The number is how many rooms to open. Then read "Tick time" in the server's log.
 const roomCount = Number(process.argv[2]) || 50;

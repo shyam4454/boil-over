@@ -1,5 +1,6 @@
 // Draws the things that only decorate the kitchen. Kettles fly past them.
 import { GROUND } from './movement.js';
+import { CLOCK } from './clock.js';
 import {
   drawBox, drawLine, fillCircle, fillShape,
   CREAM, DARK_METAL, FULL_CIRCLE, GREEN, OUTLINE, RED, WOOD, WOOD_HIGHLIGHT, YELLOW,
@@ -95,19 +96,63 @@ function drawLamp(context, x) {
   fillCircle(context, x, LAMP_BOTTOM, 11, '#FFF7E3');
 }
 
-function drawClock(context) {
-  const x = 1310;
-  const y = 170;
+// Only the face. clock.js draws the hands.
+function drawClockFace(context) {
+  const { x, y } = CLOCK;
   fillCircle(context, x, y, 50, OUTLINE);
   fillCircle(context, x, y, 43, CREAM);
   for (let hour = 0; hour < 12; hour++) {
     const angle = hour / 12 * FULL_CIRCLE;
     fillCircle(context, x + Math.cos(angle) * 34, y + Math.sin(angle) * 34, 2.5, OUTLINE);
   }
-  context.lineCap = 'round';
-  drawLine(context, [[x, y], [x - 16, y - 12]], OUTLINE, 6);
-  drawLine(context, [[x, y], [x + 8, y - 28]], OUTLINE, 4);
-  fillCircle(context, x, y, 4, RED);
+}
+
+// ---- the photos above the picture shelf. Each one is drawn from its own top left corner.
+
+const PHOTO_WIDTH = 72;
+const PHOTO_HEIGHT = 56;
+
+function drawMountains(context) {
+  fillCircle(context, 54, 14, 7, YELLOW);
+  fillShape(context, [[0, 56], [24, 18], [46, 56]], 0, 0, '#3F6E8C');
+  fillShape(context, [[28, 56], [50, 28], [72, 56]], 0, 0, '#5E93AE');
+  fillShape(context, [[18, 28], [24, 18], [30, 28]], 0, 0, '#FFFFFF');
+}
+
+function drawKettlePortrait(context) {
+  drawLine(context, [[24, 24], [28, 12], [44, 12], [48, 24]], OUTLINE, 4);
+  fillShape(context, [[18, 50], [22, 26], [50, 26], [54, 50]], 0, 0, RED);
+  fillShape(context, [[50, 38], [64, 24], [67, 29], [53, 48]], 0, 0, RED);
+  for (const x of [32, 43]) {
+    fillCircle(context, x, 36, 5, '#FFFFFF');
+    fillCircle(context, x + 1.5, 36, 2.5, OUTLINE);
+  }
+}
+
+function drawCat(context) {
+  fillShape(context, [[20, 28], [22, 8], [34, 18], [42, 18], [54, 8], [56, 28]], 0, 0, OUTLINE);
+  fillCircle(context, 38, 32, 18, OUTLINE);
+  for (const x of [31, 45]) fillCircle(context, x, 30, 4, YELLOW);
+  fillCircle(context, 38, 38, 2.5, RED);
+}
+
+// tilt is in radians
+const PHOTOS = [
+  { x: 1418, y: 366, tilt: -0.06, sky: '#BFE3F2', pin: RED, drawPicture: drawMountains },
+  { x: 1509, y: 362, tilt: 0.03, sky: '#F6D98B', pin: '#7CC8EE', drawPicture: drawKettlePortrait },
+  { x: 1600, y: 368, tilt: 0.07, sky: '#CDE7B8', pin: YELLOW, drawPicture: drawCat },
+];
+
+function drawPhoto(context, { x, y, tilt, sky, pin, drawPicture }) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(tilt);
+  drawBox(context, { x: -6, y: -8, width: PHOTO_WIDTH + 12, height: PHOTO_HEIGHT + 24, radius: 3, fill: '#FFF7E3', outline: OUTLINE, lineWidth: 3 });
+  drawBox(context, { x: 0, y: 0, width: PHOTO_WIDTH, height: PHOTO_HEIGHT, fill: sky });
+  drawPicture(context);
+  fillCircle(context, PHOTO_WIDTH / 2 + 2, -4, 6, OUTLINE);   // the tack that holds it
+  fillCircle(context, PHOTO_WIDTH / 2, -6, 6, pin);
+  context.restore();
 }
 
 function drawPoster(context, { x, y, text, colour }) {
@@ -158,7 +203,8 @@ function drawBunting(context) {
 
 // Behind the shelves
 export function drawWallDecorations(context) {
-  drawClock(context);
+  drawClockFace(context);
+  for (const photo of PHOTOS) drawPhoto(context, photo);
   drawPoster(context, { x: 1590, y: 50, text: 'TEA', colour: CREAM });
   drawPoster(context, { x: 2230, y: 14, text: 'COCOA', colour: '#E9A98B' });
   drawBunting(context);

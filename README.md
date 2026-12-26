@@ -17,11 +17,16 @@ The kitchen has three areas and is wider than the screen, so arrows point to the
 | Bouncy shot | Falls and bounces off shelves |
 | Steam jet | Thin, very fast and long |
 | Pea shooter | Three quick peas, each counts as half a hit |
+| Grape bunch | Five grapes that spread out and fall, each counts as half a hit. Best from close by |
 | Toast launcher | Pops out of the toaster. Two slices that fly over things and come down |
 | Ice cube | Always in the fridge. Your next shot freezes a kettle for 2 seconds, so it cannot move or shoot |
+| Soap | At the sinks. You throw one bar, and it lies there for 10 seconds. An opponent who touches it flips onto the lid and cannot do anything for a moment |
+| Thumb tacks | On the picture shelf, every 20 seconds. The strongest weapon: each one counts as two hits, but you have them for only 4 seconds |
 | Pan | Found on the pan rails. Sends four shots from the front back. It does not protect your back |
 
-A weapon from an item lasts 8 seconds.
+Any other weapon from an item lasts 8 seconds.
+
+A full tank is enough for 5 seconds of flying. The clock on the wall shows your real time.
 
 When another player boils you over, you see the last moment on that player's screen. Every screen is a little behind the server, and this shows why a hit can look unfair. The server measures each delay with a question in its messages that the browser repeats. A WebSocket ping would be simpler, but the proxy at Render does not pass it on.
 
@@ -64,7 +69,8 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 | `client/own-shots.js`, `client/weapons.js` | Fly your own shots at once, before the server answers |
 | `client/tap-water.js` | Draws the water while a kettle fills up |
 | `client/death-replay.js` | Shows the last moment before you boiled over, as the shooter saw it |
-| `client/items.js`, `client/stove.js` | Draw the items and the hot hobs |
+| `client/items.js`, `client/stove.js`, `client/clock.js` | Draw the items, the hot hobs and the real time on the clock |
+| `client/pan-blocks.js` | The picture when a pan sends a shot back |
 | `client/kitchen.js`, `client/decorations.js`, `client/draw.js` | Draw the background once |
 | `client/menu.js`, `client/name.js`, `client/demo.js` | Start screen, your name, and the small fight behind it |
 | `client/scene.js`, `client/results.js`, `client/sound.js` | Scores, the Replay panel and sound |
@@ -74,7 +80,7 @@ You need Java 21 or newer, with `JAVA_HOME` set to its folder. The first start d
 | `server/boilover/Movement.java`, `Fight.java`, `Bot.java` | The rules, the scores, and the bots |
 | `server/boilover/Weapon.java`, `Shot.java`, `Items.java`, `Stove.java` | What can hit you or help you |
 | `server/boilover/PlayerName.java` | Cleans the names that browsers send |
-| `server/boilover/InputQueue.java`, `Connection.java`, `MessageLimit.java` | Safe hand-over between threads, and protection |
+| `server/boilover/InputQueue.java`, `Connection.java`, `MessageLimit.java`, `ClientAddress.java` | Safe hand-over between threads, and protection |
 | `config/application.properties` | The port and every limit |
 | `tests/boilover` | Automated tests |
 
@@ -86,9 +92,11 @@ Browser to server, 60 times a second: the numbers of the held buttons, added tog
 | --- | --- | --- | --- | --- | --- | --- |
 | Number | 1 | 2 | 4 | 8 | 16 | 32 |
 
-So flying right is `6`. The browser also adds `64` while the question of the server is 1. This is how the server measures the delay. The room and your name are in the address, for example `/play?room=K7RMW2QX&name=Whistler`. The server answers once with `{"type":"welcome","id":2}`, and then 20 times a second with a `world` message: the tick, the winner of the round, the seconds until the next round, all players, shots and items, and the state of the stove. For each player, `inputsUsed` says how many of its messages the server has used. Each shot says which `press` fired it, so the browser can match it with the copy that it already drew.
+So flying right is `6`. The browser also adds `64` while the question of the server is 1. This is how the server measures the delay. The room and your name are in the address, for example `/play?room=K7RMW2QX&name=Whistler`. The server answers once with `{"type":"welcome","id":2,"key":"..."}`, and then 20 times a second with a `world` message: the tick, the winner of the round, the seconds until the next round, all players, shots and items, and the state of the stove. For each player, `inputsUsed` says how many of its messages the server has used. Each shot says which `press` fired it, so the browser can match it with the copy that it already drew.
 
-If you cannot join, the only message is `{"type":"refused","reason":"full"}`, or the reason `not-found`. The browser connects again by itself after 5 seconds without any message.
+If you cannot join, the only message is `{"type":"refused","reason":"full"}`, or the reason `not-found`. The browser connects again by itself after 5 seconds without any message. It then adds `&key=...` from its welcome message to the address, and for two minutes the server gives it the same number, name and score back. The key is a secret, so other players never receive it. A hidden page waits until somebody looks at it again.
+
+A player who sends nothing for half a second lets go of every button, and loses the place after 10 to 20 seconds. An empty room waits 10 minutes for somebody to come back.
 
 ## Test tools
 
@@ -104,7 +112,7 @@ Measured on a 12-thread laptop that also ran the test program:
 | 200 | 1,000 | 8 to 9 ms | over 20 to 46 ms, which is too slow |
 | 400 | 2,000 | 12 to 13 ms | over 26 to 47 ms, which is too slow |
 
-A tick must finish in 16.7 ms. The server allows 50 rooms by default.
+A tick must finish in 16.7 ms. The server allows 50 rooms by default, and 10 for one internet address.
 
 ## Put it online
 

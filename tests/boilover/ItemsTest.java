@@ -20,7 +20,7 @@ class ItemsTest {
     @Test
     void thereAreNeverTooManyItems() {
         for (int i = 0; i < 30; i++) waitForNextItem(List.of());
-        assertEquals(Items.MOST_ITEMS + 1, items.all().size());   // and the ice cube
+        assertEquals(Items.MOST_ITEMS + 2, items.all().size());   // and the ice cube and the tacks
     }
 
     @Test
@@ -51,6 +51,19 @@ class ItemsTest {
     }
 
     @Test
+    void tacksComeBackOnThePictureShelfAndLastOnlyAShortTime() {
+        for (int i = 0; i < Items.TICKS_TO_NEXT_TACKS; i++) items.step(List.of());
+        Item tacks = items.all().stream().filter(item -> item.kind() == Item.Kind.TACKS).findFirst().orElseThrow();
+        Player player = new Player(1);
+        player.x = tacks.x() - Player.WIDTH / 2;
+        player.y = 470 - Player.HEIGHT;   // stands on the picture shelf
+        items.step(List.of(player));
+        assertEquals(Weapon.TACKS, player.weapon);
+        assertEquals(Items.TACKS_TICKS, player.weaponTicks);
+        assertTrue(!items.all().contains(tacks));
+    }
+
+    @Test
     void eachKindOfItemHelpsThePlayerWhoTakesIt() {
         Set<Item.Kind> seen = EnumSet.noneOf(Item.Kind.class);
         for (int i = 0; i < 60; i++) {
@@ -69,6 +82,6 @@ class ItemsTest {
             assertEquals(item.kind().weapon != null, player.weaponTicks > 0);
             seen.add(item.kind());
         }
-        assertEquals(EnumSet.complementOf(EnumSet.of(Item.Kind.FREEZE)), seen);
+        assertEquals(EnumSet.complementOf(EnumSet.of(Item.Kind.FREEZE, Item.Kind.TACKS)), seen);
     }
 }

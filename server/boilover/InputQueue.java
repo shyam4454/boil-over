@@ -13,8 +13,12 @@ final class InputQueue {
     /** 6 presses are 0.1 seconds. More would make this player appear late to everyone else. */
     static final int LIMIT = 6;
 
+    /** After half a second without a press, the browser has probably lost its connection. */
+    static final int LONGEST_REPEAT = Room.TICKS_PER_SECOND / 2;
+
     private final ArrayDeque<Integer> waiting = new ArrayDeque<>();
     private int lastButtons;
+    private int missed;   // how many times in a row no press had arrived
     private long used;
 
     /** Adds the newest press. If there are too many, the oldest is dropped. */
@@ -23,11 +27,17 @@ final class InputQueue {
         waiting.addLast(buttons);
     }
 
-    /** Takes the oldest press. If none has arrived in time, the player is still holding the last one. */
+    /**
+     * Takes the oldest press. If none has arrived in time, the player is probably still holding the last one.
+     * After a longer silence we let go of every button, so that a lost player does not keep flying and shooting.
+     */
     synchronized int next() {
         if (!waiting.isEmpty()) {
             lastButtons = waiting.removeFirst();
             used++;
+            missed = 0;
+        } else if (++missed > LONGEST_REPEAT) {
+            lastButtons = 0;
         }
         return lastButtons;
     }

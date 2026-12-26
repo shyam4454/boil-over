@@ -1,5 +1,6 @@
 package boilover;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -22,8 +23,8 @@ class RoomController {
 
     @PostMapping("/api/rooms")
     @ResponseStatus(HttpStatus.CREATED)
-    NewRoom create(@RequestParam(defaultValue = "NONE") BotLevel bots) {
-        return rooms.create(bots)
+    NewRoom create(@RequestParam(defaultValue = "NONE") BotLevel bots, HttpServletRequest request) {
+        return rooms.create(bots, ClientAddress.of(request))
             .map(room -> new NewRoom(room.code))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Too many rooms"));
     }

@@ -6,11 +6,11 @@ package boilover;
  * Run the check after each change. It tells you the first step that differs.
  */
 public final class Movement {
-    // Your four numbers from the flying test
+    // The numbers that decide how flying feels
     static final double POWER = 2600;
     static final double GRAVITY = 1500;
     static final double SPEED = 340;
-    static final double TANK = 6;
+    static final double TANK = 5;
 
     static final double DT = 1.0 / 60;   // 1 / 60 would be 0 in Java, because both are whole numbers
 

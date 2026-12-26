@@ -3,6 +3,7 @@ package boilover;
 /** One flying shot. The weapon decides how it moves. */
 final class Shot {
     private static final double SPEED_AFTER_BOUNCE = 0.85;
+    private static final double SPEED_AFTER_SLIDING = 0.92;   // what is left after each tick on the ground
 
     final long id;
     Player owner;     // changes when a pan sends the shot back
@@ -12,7 +13,9 @@ final class Shot {
     int direction;
     double x;
     double y;
+    private double speed;
     private double vy;
+    private boolean hasLanded;
     private int ticksLeft;
 
     Shot(long id, Player owner, Weapon weapon, double vy) {
@@ -24,16 +27,17 @@ final class Shot {
         this.direction = owner.facing;
         this.x = owner.centreX() + direction * Player.WIDTH / 2;
         this.y = owner.centreY();
+        this.speed = weapon.speed;
         this.vy = vy;
         this.ticksLeft = weapon.lifeTicks;
     }
 
     void move() {
         double bottomBefore = y + weapon.radius;
-        x += direction * weapon.speed * Movement.DT;
+        x += direction * speed * Movement.DT;
         vy += weapon.gravity * Movement.DT;
         y += vy * Movement.DT;
-        if (weapon.bounces && vy > 0) bounce(bottomBefore);
+        if (weapon.landing != Weapon.Landing.STOPS && vy > 0) land(bottomBefore);
         ticksLeft--;
     }
 
@@ -56,14 +60,25 @@ final class Shot {
         ticksLeft = weapon.lifeTicks;
     }
 
-    /** Turns it round if it has just fallen through the top of something. */
-    private void bounce(double bottomBefore) {
+    /** Something that lies on the ground is no longer flying at anybody, so a pan cannot stop it. */
+    boolean hasLanded() {
+        return hasLanded;
+    }
+
+    /** Bounces or slides if it has just fallen through the top of something. */
+    private void land(double bottomBefore) {
         for (Kitchen.Platform p : Kitchen.PLATFORMS) {
             boolean isAbove = x > p.x() && x < p.x() + p.w();
             boolean passedTop = bottomBefore <= p.y() && y + weapon.radius > p.y();
             if (!isAbove || !passedTop) continue;
             y = p.y() - weapon.radius;
-            vy = -vy * SPEED_AFTER_BOUNCE;
+            if (weapon.landing == Weapon.Landing.BOUNCES) {
+                vy = -vy * SPEED_AFTER_BOUNCE;
+            } else {
+                vy = 0;
+                speed *= SPEED_AFTER_SLIDING;
+                hasLanded = true;
+            }
             return;
         }
     }

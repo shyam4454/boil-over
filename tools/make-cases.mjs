@@ -10,7 +10,7 @@ const random = () => {
 };
 
 // Rounds start in different parts of the kitchen, so that together they touch most of it
-const START_PLACES = [400, 400, 400, 400, 2700, 3400];
+const START_PLACES = [400, 400, 400, 400, 2700, 3400, 1500];
 
 const lines = ['round,step,buttons,x,y,vx,vy,water,onGround,facing,reload,startX'];
 for (let round = 1; round <= START_PLACES.length; round++) {

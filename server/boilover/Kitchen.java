@@ -17,6 +17,7 @@ public final class Kitchen {
         new Platform(486, 414, 316, 13, false),            // pan rail
         new Platform(1200, 430, 96, 190, true),            // fridge
         new Platform(1380, 306, 320, 20, false),           // shelf
+        new Platform(1400, 470, 290, 16, false),           // picture shelf
         new Platform(1766, 414, 316, 13, false),           // pan rail
         new Platform(2150, 262, 350, 20, false),           // shelf
         new Platform(2620, 420, 300, 13, false),           // pan rail in the breakfast corner

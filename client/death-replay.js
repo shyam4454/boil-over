@@ -3,10 +3,14 @@
 // Every screen shows its own kettle and shots at once, but everything else a little late. So two players
 // never see exactly the same fight. We keep the server's true positions for a few seconds.
 // We then draw the shooter's own kettle at one moment, and you from a moment earlier.
+//
+// The stove has no screen. When it boils you over, you see the true places on the server.
 import { WIDTH, HEIGHT, WORLD_WIDTH } from './movement.js';
 import { WORLD_HEIGHT } from './kitchen.js';
 import { drawKettle } from './kettle.js';
 import { drawShot, Effects } from './effects.js';
+import { drawStove } from './stove.js';
+import { drawClockHands } from './clock.js';
 import { mixWorlds, DELAY, TICKS_PER_SECOND } from './snapshots.js';
 
 const TICKS_KEPT = 200;       // enough for the part that we show and the longest delay
@@ -21,6 +25,7 @@ const TRUE_PLACE_STRENGTH = 0.35;
 const SMALLEST_VIEW = 420;    // world units
 const LARGEST_VIEW = 1300;
 const SPACE_AROUND = 260;
+const STOVE_ID = 0;           // in knockedOutBy
 
 const panel = document.getElementById('death');
 const title = document.getElementById('death-title');
@@ -67,8 +72,9 @@ export function recordWorld(world, myId) {
   const me = findPlayer(world, myId);
   const hasJustDied = before && me?.knockedOut && !findPlayer(before, myId)?.knockedOut;
   if (!hasJustDied) return;
-  const shooter = findPlayer(world, me.knockedOutBy);   // the stove is 0, so it is not found
-  if (!shooter) {
+  startTime = null;
+  const shooter = findPlayer(world, me.knockedOutBy);
+  if (!shooter && me.knockedOutBy !== STOVE_ID) {   // the shooter has just left
     lastDeath = null;
     return;
   }
@@ -76,9 +82,9 @@ export function recordWorld(world, myId) {
     worlds: [...recorded],
     endTick: world.tick - 0.01,   // just before, while your kettle is still there
     me: { id: me.id, name: 'You' },
-    shooter: { id: shooter.id, name: shooter.name, isBot: shooter.bot, delay: delayOf(shooter) },
+    // Null if it was the stove
+    shooter: shooter ? { id: shooter.id, name: shooter.name, isBot: shooter.bot, delay: delayOf(shooter) } : null,
   };
-  startTime = null;
 }
 
 export function forgetDeaths() {
@@ -90,10 +96,10 @@ export function forgetDeaths() {
 
 // ---- drawing
 
-// Follows both players
+// Follows both players, or only you if it was the stove
 function chooseView(death, world) {
   const me = findPlayer(world, death.me.id);
-  const shooter = findPlayer(world, death.shooter.id);
+  const shooter = death.shooter ? findPlayer(world, death.shooter.id) : me;
   if (!me || !shooter) return null;   // one of them had not joined yet
   const width = Math.max(SMALLEST_VIEW, Math.min(LARGEST_VIEW, Math.abs(me.x - shooter.x) + SPACE_AROUND));
   return { centreX: (me.x + shooter.x + WIDTH) / 2, centreY: (me.y + shooter.y + HEIGHT) / 2, width };
@@ -125,12 +131,31 @@ function prepareCanvas(canvas, death, tick) {
   return context;
 }
 
+function drawRoom(context, background, world, tick) {
+  context.drawImage(background, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  drawClockHands(context);
+  drawStove(context, world.stove, tick / TICKS_PER_SECOND);
+}
+
+// Everything at its true place, because nobody was looking at it from a screen of their own.
+function drawStoveAccident(background, death, tick, isAfterHit) {
+  const context = prepareCanvas(screen, death, tick);
+  if (!context) return;
+  const truth = worldAt(death.worlds, tick);
+  drawRoom(context, background, truth, tick);
+  for (const player of truth.players) {
+    const isYou = player.id === death.me.id;
+    if (!(isYou && isAfterHit)) drawPlayer(context, truth, player.id, isYou ? death.me.name : player.name);
+  }
+  for (const shot of truth.shots) drawShot(context, shot);
+}
+
 // viewer is the player whose screen this is, and other is the player they were fighting.
 function drawFight(background, death, viewer, other, tick, isAfterHit) {
   const context = prepareCanvas(screen, death, tick);
   if (!context) return;
-  context.drawImage(background, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
   const truth = worldAt(death.worlds, tick);
+  drawRoom(context, background, truth, tick);
   if (isAfterHit) {   // the other kettle is now part of the explosion
     drawPlayer(context, truth, viewer.id, viewer.name);
     return;
@@ -151,13 +176,14 @@ function drawFight(background, death, viewer, other, tick, isAfterHit) {
   for (const shot of seen.shots.filter(isFrom(other))) drawShot(context, shot);
 }
 
-// The explosion starts where the viewer saw the other kettle.
-function drawExplosion(death, viewer, other, tick, isAfterHit, elapsed) {
+// The explosion starts where the shooter saw your kettle.
+function drawExplosion(death, tick, isAfterHit, elapsed) {
   const context = prepareCanvas(blastScreen, death, tick);
   if (!context || !isAfterHit) return;
   if (!hasExploded) {
     hasExploded = true;
-    const kettle = findPlayer(worldAt(death.worlds, tick - viewer.delay), other.id);
+    const delay = death.shooter?.delay ?? 0;
+    const kettle = findPlayer(worldAt(death.worlds, tick - delay), death.me.id);
     if (kettle) explosion.addBoilOver(kettle);
   }
   explosion.update([], { shots: [], items: [] }, elapsed, null);
@@ -180,6 +206,7 @@ function inMilliseconds(ticks) {
 }
 
 function explain({ shooter }) {
+  if (!shooter) return 'The hobs flash as a warning before they burn. Fly away in time.';
   if (shooter.isBot) return `This is what ${shooter.name} saw. A bot has no delay, so it saw the true places.`;
   return `This is what ${shooter.name} saw, ${inMilliseconds(shooter.delay)} ms behind the server. `
     + 'Pale shapes are the true places on the server, which decides every hit.';
@@ -213,12 +240,13 @@ export function showDeathReplay(background, seconds, { isKnockedOut, isRoundOver
   const ticksPlayed = Math.min(TICKS_SHOWN, (seconds - startTime) * PLAY_SPEED * TICKS_PER_SECOND);
   const tick = endTick - TICKS_SHOWN + ticksPlayed;
 
-  setText(title, `${shooter.name} boiled you over!`);
+  setText(title, `${shooter ? shooter.name : 'The stove'} boiled you over!`);
   setText(info, explain(lastDeath));
   const isAfterHit = ticksPlayed === TICKS_SHOWN;
   screen.classList.toggle('after-hit', isAfterHit);
-  drawFight(background, lastDeath, shooter, me, tick, isAfterHit);
-  drawExplosion(lastDeath, shooter, me, tick, isAfterHit, elapsed);
+  if (shooter) drawFight(background, lastDeath, shooter, me, tick, isAfterHit);
+  else drawStoveAccident(background, lastDeath, tick, isAfterHit);
+  drawExplosion(lastDeath, tick, isAfterHit, elapsed);
 }
 
 openButton.addEventListener('click', () => {

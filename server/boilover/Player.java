@@ -12,6 +12,9 @@ final class Player {
     final boolean isBot;
     final String name;
 
+    /** A secret that only this browser knows. With it, a new connection gets its player back. Null for a bot. */
+    final String key;
+
     /** Presses from the browser that are waiting for the game loop. */
     final InputQueue inputs = new InputQueue();
 
@@ -28,7 +31,7 @@ final class Player {
     // Changed by Fight
     boolean isNew = true;   // has not been given a place in the kitchen yet
     int heat;             // a normal hit adds 2. A kettle that is too hot boils over.
-    int score;
+    volatile int score;   // a connection thread reads it when the player comes back
     int respawnTicks;     // more than 0 while knocked out
     int safeTicks = Fight.SAFE_TICKS;
     Weapon weapon = Weapon.DROP;
@@ -40,6 +43,7 @@ final class Player {
     int panBlocks;        // shots from the front that the pan can still send back
     int burnTicks;        // ticks until the stove can burn it again
     int frozenTicks;      // more than 0 while an ice cube holds it
+    int flippedTicks;     // more than 0 while it lies on its lid after slipping on soap
     int knockedOutBy;     // the id of the player who boiled it over, or 0 for the stove
 
     /** A message to the browser and back, in milliseconds. Only the picture after a knock out uses it. */
@@ -53,15 +57,25 @@ final class Player {
     }
 
     Player(int id, boolean isBot, String name) {
+        this(id, isBot, name, null);
+    }
+
+    Player(int id, boolean isBot, String name, String key) {
         this.id = id;
         this.isBot = isBot;
         this.name = name;
+        this.key = key;
     }
 
-    /** Uses the buttons for one step. A frozen kettle cannot use any of them, so it also cannot shoot. */
+    /** Uses the buttons for one step. A helpless kettle cannot use any of them, so it also cannot shoot. */
     void move() {
-        Movement.step(this, frozenTicks > 0 ? 0 : buttons);
+        Movement.step(this, isHelpless() ? 0 : buttons);
         if (frozenTicks > 0) frozenTicks--;
+        if (flippedTicks > 0) flippedTicks--;
+    }
+
+    private boolean isHelpless() {
+        return frozenTicks > 0 || flippedTicks > 0;
     }
 
     boolean isKnockedOut() {

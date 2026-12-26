@@ -8,7 +8,7 @@ import tools.jackson.databind.json.JsonMapper;
 final class Messages {
     private static final JsonMapper JSON = JsonMapper.builder().build();   // safe to share between threads
 
-    private record Welcome(String type, int id) {
+    private record Welcome(String type, int id, String key) {
     }
 
     private record Refused(String type, String reason) {
@@ -25,14 +25,14 @@ final class Messages {
         int id, String name, boolean bot,
         double x, double y, double vx, double vy, double water, boolean onGround, int facing, int reload,
         int buttons, long inputsUsed,
-        int heat, int score, boolean knockedOut, int knockedOutBy, boolean safe, Weapon weapon, int pan, int frozen, int ping
+        int heat, int score, boolean knockedOut, int knockedOutBy, boolean safe, Weapon weapon, int pan, int frozen, int flipped, int ping
     ) {
         static PlayerView of(Player p) {
             return new PlayerView(
                 p.id, p.name, p.isBot,
                 p.x, p.y, p.vx, p.vy, p.water, p.onGround, p.facing, p.reload,
                 p.buttons, p.inputs.used(),
-                p.heat, p.score, p.isKnockedOut(), p.knockedOutBy, p.isSafe(), p.weapon, p.panBlocks, p.frozenTicks, p.pingMillis);
+                p.heat, p.score, p.isKnockedOut(), p.knockedOutBy, p.isSafe(), p.weapon, p.panBlocks, p.frozenTicks, p.flippedTicks, p.pingMillis);
         }
     }
 
@@ -44,8 +44,9 @@ final class Messages {
 
     private Messages() {}
 
-    static String welcome(int id) {
-        return JSON.writeValueAsString(new Welcome("welcome", id));
+    /** The key is a secret, so it is only ever sent to its own browser. */
+    static String welcome(int id, String key) {
+        return JSON.writeValueAsString(new Welcome("welcome", id, key));
     }
 
     /** client/net.js knows two reasons: "full" and "not-found". */

@@ -52,7 +52,8 @@ class PlaySocket extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
         Room room = rooms.find(addressValue(session, "room"));
         Connection connection = new Connection();
-        Room.JoinResult result = room == null ? Room.JoinResult.CLOSED : room.join(connection, addressValue(session, "name"));
+        Room.JoinResult result = room == null ? Room.JoinResult.CLOSED
+            : room.join(connection, addressValue(session, "name"), addressValue(session, "key"), System.nanoTime());
         if (result != Room.JoinResult.JOINED) {
             refuse(session, result == Room.JoinResult.FULL);
             return;
@@ -91,7 +92,7 @@ class PlaySocket extends TextWebSocketHandler {
         Client client = clients.remove(session.getId());
         if (client == null) return;
         client.writer().interrupt();
-        client.room().leave(client.connection());
+        client.room().leave(client.connection(), System.nanoTime());
     }
 
     /** Runs on its own virtual thread for each browser, so a slow browser makes only itself wait. */
@@ -105,7 +106,7 @@ class PlaySocket extends TextWebSocketHandler {
         }
     }
 
-    /** The address looks like /play?room=K7RMW2QX&name=Whistler. Returns an empty text if the value is not there. */
+    /** The address looks like /play?room=K7RMW2QX&name=Whistler&key=... Returns an empty text if the value is not there. */
     private static String addressValue(WebSocketSession session, String key) {
         String value = UriComponentsBuilder.fromUri(session.getUri()).build().getQueryParams().getFirst(key);
         return value == null ? "" : UriUtils.decode(value, StandardCharsets.UTF_8);

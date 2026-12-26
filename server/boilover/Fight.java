@@ -19,6 +19,7 @@ final class Fight {
     static final int POINTS_TO_WIN = 5;
     static final int RESPAWN_TICKS = 4 * Room.TICKS_PER_SECOND;   // enough for the explosion and the replay
     static final int FREEZE_TICKS = 2 * Room.TICKS_PER_SECOND;
+    static final int FLIP_TICKS = 5 * Room.TICKS_PER_SECOND / 4;
     static final int SAFE_TICKS = 90;                            // 1.5 seconds without hits after a start
     static final int LONGEST_PAUSE_TICKS = 15 * Room.TICKS_PER_SECOND;    // between two rounds
 
@@ -27,6 +28,8 @@ final class Fight {
 
     private static final double PUSH_UP = 150;
     private static final double BURN_JUMP = 420;
+    private static final double SLIP_JUMP = 330;
+    private static final double SLIP_SPEED = 300;
     private static final int TICKS_BETWEEN_BURNS = 45;
     private static final double[] START_PLACES = {100, 700, 1000, 1500, 2000, 2350, 2700, 3150, 3750};
 
@@ -36,6 +39,7 @@ final class Fight {
     private long lastShotId;
     private Player winner;     // null while a round is being played
     private int pauseTicks;
+    private volatile int round = 1;   // only the game loop changes it, but connection threads read it
 
     /** Tests give a random with a seed, so that every run is the same. */
     Fight(RandomGenerator random) {
@@ -81,6 +85,11 @@ final class Fight {
         return winner;
     }
 
+    /** Goes up by one each time that a new round starts. Any thread may call this. */
+    int round() {
+        return round;
+    }
+
     /** Whole seconds until the next round starts by itself. 0 while a round is being played. */
     int secondsToNextRound() {
         return Math.ceilDiv(pauseTicks, Room.TICKS_PER_SECOND);
@@ -106,7 +115,7 @@ final class Fight {
         fire(player);
         player.burstLeft = player.weapon.burst - 1;
         player.burstTicks = Weapon.TICKS_IN_BURST;
-        if (player.weapon == Weapon.FREEZE) player.weaponTicks = 0;   // one cube is one shot
+        if (player.weapon.isSingleUse()) player.weaponTicks = 0;
         if (player.weaponTicks == 0) player.weapon = Weapon.DROP;
     }
 
@@ -162,13 +171,14 @@ final class Fight {
 
     /** A pan protects only the side that the kettle looks at. */
     private static boolean isBlocked(Shot shot, Player target) {
-        return target.panBlocks > 0 && shot.direction == -target.facing;
+        return target.panBlocks > 0 && !shot.hasLanded() && shot.direction == -target.facing;
     }
 
     private void hit(Shot shot, Player target) {
         target.vx += shot.direction * shot.weapon.push;
         target.vy -= PUSH_UP;
         if (shot.weapon == Weapon.FREEZE) freeze(target);
+        if (shot.weapon == Weapon.SOAP) flip(target);
         heatUp(target, shot.weapon.heat, shot.owner.id);
         if (!target.isKnockedOut()) return;
 
@@ -184,6 +194,14 @@ final class Fight {
         target.burstLeft = 0;
     }
 
+    /** The kettle slips on, in the direction that it looks, and lands on its lid. */
+    private static void flip(Player target) {
+        target.flippedTicks = FLIP_TICKS;
+        target.burstLeft = 0;
+        target.vx = target.facing * SLIP_SPEED;
+        target.vy = -SLIP_JUMP;
+    }
+
     /** byId is the player who did it, or 0 for the stove. */
     private static void heatUp(Player target, int heat, int byId) {
         target.heat = Math.min(HEAT_TO_BOIL_OVER, target.heat + heat);
@@ -196,6 +214,7 @@ final class Fight {
     private void startNewRound(List<Player> players) {
         winner = null;
         pauseTicks = 0;
+        round = round + 1;
         shots.clear();
         items.clear();
         stove.restart();
@@ -222,6 +241,7 @@ final class Fight {
         player.burstLeft = 0;
         player.panBlocks = 0;
         player.frozenTicks = 0;
+        player.flippedTicks = 0;
         player.burnTicks = 0;
         player.safeTicks = SAFE_TICKS;
     }

@@ -1,11 +1,11 @@
 // The flying rules. Movement.java must do exactly the same calculations in the same order.
 // Use only + - * / here. Functions such as Math.sin can give slightly different answers in Java.
 
-// Your four numbers from the flying test
+// The numbers that decide how flying feels
 export const POWER = 2600;   // steam power
 export const GRAVITY = 1500;
 export const SPEED = 340;    // top speed sideways
-export const TANK = 6;       // seconds of flying with a full tank
+export const TANK = 5;       // seconds of flying with a full tank
 
 export const DT = 1 / 60;    // one step is one sixtieth of a second
 export const WIDTH = 48;     // size of a kettle
@@ -26,6 +26,7 @@ export const PLATFORMS = [
   { x: 486, y: 414, w: 316, h: 13, solid: false },            // pan rail
   { x: 1200, y: 430, w: 96, h: 190, solid: true },            // fridge
   { x: 1380, y: 306, w: 320, h: 20, solid: false },           // shelf
+  { x: 1400, y: 470, w: 290, h: 16, solid: false },           // picture shelf
   { x: 1766, y: 414, w: 316, h: 13, solid: false },           // pan rail
   { x: 2150, y: 262, w: 350, h: 20, solid: false },           // shelf
   { x: 2620, y: 420, w: 300, h: 13, solid: false },           // pan rail in the breakfast corner

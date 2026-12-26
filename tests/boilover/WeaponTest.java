@@ -24,7 +24,7 @@ class WeaponTest {
             assertEquals(weapon.radius, inBrowser.get("radius").asDouble(), weapon.name());
             assertEquals(weapon.lifeTicks, inBrowser.get("lifeTicks").asInt(), weapon.name());
             assertEquals(weapon.gravity, inBrowser.get("gravity").asDouble(), weapon.name());
-            assertEquals(weapon.bounces, inBrowser.get("bounces").asBoolean(), weapon.name());
+            assertEquals(weapon.landing.name(), inBrowser.get("landing").asString(), weapon.name());
             assertEquals(weapon.burst, inBrowser.get("burst").asInt(), weapon.name());
             double[] startSpeeds = inBrowser.get("startSpeedsY").valueStream().mapToDouble(JsonNode::asDouble).toArray();
             assertArrayEquals(weapon.startSpeedsY, startSpeeds, weapon.name());

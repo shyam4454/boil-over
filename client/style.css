@@ -126,7 +126,8 @@ main:has(#results:not([hidden])) #scores { display: none; }   /* the panel has t
   text-align: center;
 }
 #death h2 { margin: 0 0 6px; color: var(--yellow); font-size: clamp(17px, 3vw, 24px); }
-main:has(#death:not([hidden])) :is(#game, #scores, #results) { filter: blur(6px); }
+body:not(.menu-open) main:has(#death:not([hidden]), #results:not([hidden])) :is(#game, #scores) { filter: blur(6px); }
+main:has(#death:not([hidden])) #results { filter: blur(6px); }   /* the replay opens in front of the results */
 main:has(#death:not([hidden]), #results:not([hidden])) #banner { display: none; }   /* no space for both */
 #death canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; }
 #death p { margin: 8px 0 0; font-size: 14px; }

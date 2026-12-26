@@ -12,6 +12,9 @@ const HOT = '#FF5A3D';
 const PICTURE_SCALE = 0.56;   // the picture below is larger than a kettle in the world
 const MAX_TILT = 0.2;         // radians, at top speed
 
+const FLIP_TICKS = 75;        // the same as in Fight.java
+const TURNING_PART = 0.25;    // of the flip, at its start and at its end. In between it lies on its lid.
+
 const BODY = new Path2D('M22 102C14 68 28 44 60 44C92 44 106 68 98 102Z');
 const SPOUT = new Path2D('M88 68L116 44L126 53L99 90Z');
 const HANDLE = new Path2D('M34 46C32 6 88 6 86 46');
@@ -44,8 +47,39 @@ function drawWeaponGlow(context, weapon) {
   context.globalAlpha /= 0.4;
 }
 
+// The angle of a kettle that has slipped: a quick turn onto its lid, a short rest, and a turn back.
+function flipAngle(flipped) {
+  const done = 1 - flipped / FLIP_TICKS;   // 0 at the slip, 1 when it stands again
+  const turnDown = Math.min(1, done / TURNING_PART);
+  const turnUp = Math.max(0, (done - 1 + TURNING_PART) / TURNING_PART);
+  return (turnDown + turnUp) * Math.PI;
+}
+
+// Three stars go round above a kettle that lies on its lid.
+function drawDizzyStars(context, player) {
+  context.save();
+  context.translate(player.x + WIDTH / 2, player.y + 4);   // below the name
+  context.font = '900 18px system-ui, sans-serif';
+  context.textAlign = 'center';
+  context.fillStyle = '#FFC93C';
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    const angle = player.flipped * 0.12 + i / 3 * FULL_CIRCLE;
+    context.strokeText('★', Math.cos(angle) * 30, Math.sin(angle) * 8);
+    context.fillText('★', Math.cos(angle) * 30, Math.sin(angle) * 8);
+  }
+  context.restore();
+}
+
 // The pan is always in front, because it protects only that side.
-function drawPan(context, facing) {
+// swing is 1 when it has just hit a shot, and then goes down to 0.
+function drawPan(context, facing, swing) {
+  context.save();
+  context.translate(facing * swing * 20, 0);
+  context.translate(facing * 43, -HEIGHT / 2);
+  context.rotate(facing * swing * 0.5);
+  context.translate(-facing * 43, HEIGHT / 2);
   context.lineCap = 'round';
   context.strokeStyle = OUTLINE;
   context.lineWidth = 9;
@@ -53,12 +87,13 @@ function drawPan(context, facing) {
   context.moveTo(facing * 43, -HEIGHT / 2 - 24);
   context.lineTo(facing * 43, -HEIGHT / 2 - 46);
   context.stroke();
-  context.fillStyle = '#6E8C92';
+  context.fillStyle = swing > 0.5 ? '#FFFFFF' : '#6E8C92';   // it flashes at the hit
   context.lineWidth = 5;
   context.beginPath();
-  context.ellipse(facing * 43, -HEIGHT / 2, 9, 27, 0, 0, FULL_CIRCLE);
+  context.ellipse(facing * 43, -HEIGHT / 2, 9 + swing * 5, 27, 0, 0, FULL_CIRCLE);
   context.fill();
   context.stroke();
+  context.restore();
 }
 
 function drawName(context, name, colour) {
@@ -167,9 +202,10 @@ function drawIceBlock(context, player) {
   context.restore();
 }
 
-export function drawKettle(context, player, { name, nameColour }) {
+export function drawKettle(context, player, { name, nameColour, panSwing = 0 }) {
   if (player.knockedOut) return;   // effects.js draws the cloud of steam
-  const isFlying = (player.buttons & FLY) !== 0 && player.water > 0 && player.frozen === 0;
+  const isHelpless = player.frozen > 0 || player.flipped > 0;
+  const isFlying = (player.buttons & FLY) !== 0 && player.water > 0 && !isHelpless;
 
   context.save();
   if (player.safe) context.globalAlpha *= 0.5;   // see-through while it cannot be hit
@@ -179,11 +215,13 @@ export function drawKettle(context, player, { name, nameColour }) {
   drawName(context, name, nameColour);
   drawHeat(context, player.heat);
   drawMuzzleSteam(context, player.facing, player.reload);
-  if (player.pan > 0) drawPan(context, player.facing);
+  // The last block uses up the pan, but its swing must still be seen
+  if (player.pan > 0 || panSwing > 0) drawPan(context, player.facing, panSwing);
 
   // Lean around the middle of the kettle, not around its feet
   context.translate(0, -HEIGHT / 2);
   context.rotate(player.vx / SPEED * MAX_TILT);
+  if (player.flipped > 0) context.rotate(player.facing * flipAngle(player.flipped));
   context.translate(0, HEIGHT / 2);
 
   // A negative width turns the picture round. (60, 110) is the bottom centre of the picture.
@@ -192,4 +230,5 @@ export function drawKettle(context, player, { name, nameColour }) {
   drawBody(context, colourOf(player.id));
   context.restore();
   if (player.frozen > 0) drawIceBlock(context, player);
+  if (player.flipped > 0) drawDizzyStars(context, player);
 }

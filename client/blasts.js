@@ -79,7 +79,7 @@ export class Blasts {
   // kettle is the player as it was just before it boiled over.
   add(kettle, x, y) {
     this.list.push({
-      kettle: { ...kettle, knockedOut: false, safe: false, frozen: 0, pan: 0, weapon: 'DROP', buttons: 0 },
+      kettle: { ...kettle, knockedOut: false, safe: false, frozen: 0, flipped: 0, pan: 0, weapon: 'DROP', buttons: 0 },
       x, y, colour: colourOf(kettle.id), lidSpeedX: (Math.random() - 0.5) * 300, age: 0, hasBurst: false,
     });
   }

@@ -6,6 +6,7 @@ import { Effects } from './effects.js';
 import { drawArrows } from './arrows.js';
 import { drawItems } from './items.js';
 import { drawStove } from './stove.js';
+import { drawClockHands } from './clock.js';
 import { demoWorld } from './demo.js';
 import { showScores, showBanner } from './scene.js';
 import { showResults, replayBit } from './results.js';
@@ -154,12 +155,13 @@ function drawBackground() {
   context.clearRect(0, 0, canvas.width, canvas.height);   // a shake leaves a thin strip empty
   context.drawImage(background, offsetX, offsetY, WORLD_WIDTH * scale, WORLD_HEIGHT * scale);
   context.setTransform(scale, 0, 0, scale, offsetX, offsetY);
+  drawClockHands(context);
 }
 
 // labelOf(player) returns { name, nameColour }
 function drawThings(players, shots, labelOf) {
   effects.drawShots(context, shots);
-  for (const player of players) drawKettle(context, player, labelOf(player));
+  for (const player of players) drawKettle(context, player, { ...labelOf(player), panSwing: effects.panSwingOf(player.id) });
   effects.drawParticles(context);
   effects.drawTexts(context);
 }

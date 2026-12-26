@@ -23,6 +23,7 @@ function playerBetween(older, newer, part) {
     x: between(older.x, newer.x, part),
     y: between(older.y, newer.y, part),
     vx: between(older.vx, newer.vx, part),
+    flipped: between(older.flipped, Math.min(older.flipped, newer.flipped), part),   // so that it turns smoothly
   };
 }
 

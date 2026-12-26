@@ -16,9 +16,12 @@ export const ITEM_LOOKS = {
   BOUNCY: { colour: '#A8E06B', text: 'Bouncy shot' },
   JET: { colour: '#D9A0E8', text: 'Steam jet' },
   PEAS: { colour: '#7FD06B', text: 'Pea shooter' },
+  GRAPES: { colour: '#CFA8EE', text: 'Grape bunch' },
   TOAST: { colour: '#F0D9A8', text: 'Toast launcher' },
   PAN: { colour: '#A9C3C7', text: 'Pan: face the shots' },
   FREEZE: { colour: '#BDEBFF', text: 'Ice cube: freeze somebody' },
+  SOAP: { colour: '#C8F0E4', text: 'Soap: make somebody slip' },
+  TACKS: { colour: '#FF8A8A', text: 'Thumb tacks: two hits each!' },
 };
 
 function drawDrop(context, x, y, scale, colour) {
@@ -73,6 +76,36 @@ function drawPeas(context) {
   }
 }
 
+// One grape. Also the picture of a flying one.
+export function drawGrape(context, x, y, radius) {
+  context.fillStyle = '#7B3FB5';
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(x, y, radius, 0, FULL_CIRCLE);
+  context.fill();
+  context.stroke();
+  context.fillStyle = '#D9B8F5';   // light on the top left
+  context.beginPath();
+  context.arc(x - radius * 0.3, y - radius * 0.3, radius * 0.3, 0, FULL_CIRCLE);
+  context.fill();
+}
+
+// Three rows of grapes under a small stem with a leaf
+function drawGrapeCluster(context) {
+  context.strokeStyle = '#5B3A1E';
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(0, -8);
+  context.lineTo(2, -16);
+  context.stroke();
+  context.fillStyle = '#4E9A45';
+  context.beginPath();
+  context.ellipse(8, -13, 7, 3.5, -0.4, 0, FULL_CIRCLE);
+  context.fill();
+  for (const [x, y] of [[-9, -5], [0, -6], [9, -5], [-5, 3], [5, 3], [0, 11]]) drawGrape(context, x, y, 5.5);
+}
+
 // Also the picture of a flying slice
 export function drawToast(context, scale) {
   context.save();
@@ -119,6 +152,59 @@ export function drawIceCube(context, size) {
   context.stroke();
 }
 
+// Also the picture of the soap on the ground. Its middle is at (0, 0).
+export function drawSoap(context, scale) {
+  context.save();
+  context.scale(scale, scale);
+  context.fillStyle = '#FF9EC4';
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.roundRect(-17, -8, 34, 20, 8);
+  context.fill();
+  context.stroke();
+  context.fillStyle = '#FFD3E4';   // light on the top
+  context.beginPath();
+  context.roundRect(-11, -4, 22, 5, 2.5);
+  context.fill();
+  context.fillStyle = 'rgba(255,255,255,0.9)';
+  context.lineWidth = 1.5;
+  for (const [x, y, radius] of [[-10, -12, 5], [1, -15, 6.5], [11, -11, 4.5]]) {
+    context.beginPath();
+    context.arc(x, y, radius, 0, FULL_CIRCLE);
+    context.fill();
+    context.stroke();
+  }
+  context.restore();
+}
+
+// Also the picture of a flying tack. Its point looks to the right.
+export function drawTack(context, scale) {
+  context.save();
+  context.scale(scale, scale);
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 6;
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(18, 0);
+  context.stroke();
+  context.strokeStyle = '#DDE7E6';
+  context.lineWidth = 2.5;
+  context.stroke();
+  context.fillStyle = '#E2353A';
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 3;
+  for (const [x, y, width, height] of [[-14, -5, 14, 10], [-1, -10, 5, 20], [-17, -8, 5, 16]]) {
+    context.beginPath();
+    context.roundRect(x, y, width, height, 2);
+    context.stroke();
+    context.fill();
+  }
+  context.restore();
+}
+
 function drawPicture(context, kind) {
   if (kind === 'WATER') {
     drawDrop(context, 0, 1, 1.2, '#FFFFFF');
@@ -130,8 +216,16 @@ function drawPicture(context, kind) {
     drawBounce(context);
   } else if (kind === 'PEAS') {
     drawPeas(context);
+  } else if (kind === 'GRAPES') {
+    drawGrapeCluster(context);
   } else if (kind === 'TOAST') {
     drawToast(context, 0.8);
+  } else if (kind === 'SOAP') {
+    context.translate(0, 2);
+    drawSoap(context, 0.8);
+  } else if (kind === 'TACKS') {
+    context.rotate(-Math.PI / 4);
+    drawTack(context, 0.85);
   } else if (kind === 'PAN') {
     drawSmallPan(context);
   } else if (kind === 'JET') {

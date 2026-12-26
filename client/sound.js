@@ -44,7 +44,12 @@ const playHit = () => playTone({ from: 220, to: 90, seconds: 0.2, volume: 0.2, s
 const playBoilOver = () => playTone({ from: 500, to: 2200, seconds: 0.6, volume: 0.1 });   // a whistling kettle
 export const playBurst = () => playTone({ from: 190, to: 38, seconds: 0.45, volume: 0.28, shape: 'square' });
 export const playFreeze = () => playTone({ from: 2400, to: 1100, seconds: 0.35, volume: 0.1, shape: 'triangle' });
-export const playBlock = () => playTone({ from: 1500, to: 700, seconds: 0.25, volume: 0.12, shape: 'triangle' });
+// Two pitches that do not fit together sound like metal
+export function playBlock() {
+  playTone({ from: 1480, to: 1400, seconds: 0.5, volume: 0.1, shape: 'triangle' });
+  playTone({ from: 2230, to: 2150, seconds: 0.35, volume: 0.07, shape: 'square' });
+}
+export const playSlip = () => playTone({ from: 350, to: 1300, seconds: 0.35, volume: 0.13 });
 export const playPickUp = () => playTone({ from: 600, to: 1200, seconds: 0.15, volume: 0.1 });
 function playWin() {
   [523, 659, 784].forEach((pitch, i) => {

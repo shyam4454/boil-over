@@ -37,6 +37,8 @@ let question = 0;
 let socket = null;
 let failedAttempts = 0;
 let retryTimer = null;
+let retryNow = null;   // a function while we wait to connect again, otherwise null
+let seat = null;       // { roomCode, key }: the secret that gives us our kettle and score back
 let closeCurrent = () => {};
 
 // Joins a room, and joins again by itself if the connection drops.
@@ -47,7 +49,9 @@ export function connect(roomCode, name, handlers) {
   if (net.status === 'alone') net.status = 'connecting';
   // A page opened with https is allowed to use only the secure kind of WebSocket, wss
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const values = `room=${encodeURIComponent(roomCode)}&name=${encodeURIComponent(name)}`;
+  const key = seat?.roomCode === roomCode ? seat.key : '';
+  // Not URLSearchParams: it writes a space as +, and the server would lose the space
+  const values = `room=${encodeURIComponent(roomCode)}&name=${encodeURIComponent(name)}&key=${encodeURIComponent(key)}`;
   const newSocket = new WebSocket(`${protocol}//${location.host}/play?${values}`);
   socket = newSocket;
 
@@ -66,7 +70,7 @@ export function connect(roomCode, name, handlers) {
     if (isFinished) return;
     finish();
     net.status = 'lost';
-    retryTimer = setTimeout(() => connect(roomCode, name, handlers), nextRetryDelay());
+    waitToRetry(() => connect(roomCode, name, handlers));
   }
 
   const silenceCheck = setInterval(() => {
@@ -83,12 +87,13 @@ export function connect(roomCode, name, handlers) {
     if (message.type === 'refused') {
       finish();
       net.status = 'alone';
+      seat = null;
       handlers.onRefused(message.reason);
       return;
     }
     afterTestDelay(() => {
       // With the test delay, a message can still be waiting when the connection ends
-      if (!isFinished) handleMessage(message, handlers);
+      if (!isFinished) handleMessage(message, roomCode, handlers);
     });
   });
 
@@ -96,17 +101,37 @@ export function connect(roomCode, name, handlers) {
   newSocket.addEventListener('close', reconnect);
 }
 
+// A hidden page cannot play, so it does not connect again until somebody looks at it.
+// Without this, a forgotten tab would keep a place in the game for ever.
+function waitToRetry(connectAgain) {
+  retryNow = () => {
+    clearTimeout(retryTimer);
+    retryNow = null;
+    connectAgain();
+  };
+  retryTimer = setTimeout(() => {
+    if (!document.hidden) retryNow();
+  }, nextRetryDelay());
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) retryNow?.();   // the player is back, so do not wait any longer
+});
+
 // Leaves the room on purpose, so it does not connect again.
 export function disconnect() {
   clearTimeout(retryTimer);
+  retryNow = null;
+  seat = null;
   closeCurrent();
   failedAttempts = 0;
   net.status = 'alone';
 }
 
-function handleMessage(message, handlers) {
+function handleMessage(message, roomCode, handlers) {
   if (message.type === 'welcome') {
     net.myId = message.id;
+    seat = { roomCode, key: message.key };
     net.status = 'online';
     question = 0;
     failedAttempts = 0;
