@@ -130,8 +130,11 @@ main:has(#death:not([hidden])) :is(#game, #scores, #results) { filter: blur(6px)
 main:has(#death:not([hidden]), #results:not([hidden])) #banner { display: none; }   /* no space for both */
 #death canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; }
 #death p { margin: 8px 0 0; font-size: 14px; }
-#death canvas { transition: filter 0.2s; }
-#death canvas.after-hit { filter: grayscale(1) brightness(0.8); }
+/* The explosion has its own canvas on top, so it keeps its colours when the picture turns grey */
+.replay-screen { position: relative; }
+#death #their-blast { position: absolute; inset: 0; }
+#their-screen { transition: filter 0.2s; }
+#their-screen.after-hit { filter: grayscale(1) brightness(0.8); }
 #death button { margin-top: 10px; }
 
 /* Buttons are at least 44 pixels high, which is easy to press with a thumb. */

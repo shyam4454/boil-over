@@ -1,4 +1,4 @@
-// "Why did I die?" shows the last second before you boiled over, on the screen of the player who did it.
+// "Why did I die?" shows the last second before you boiled over, and the explosion, on the screen of the player who did it.
 //
 // Every screen shows its own kettle and shots at once, but everything else a little late. So two players
 // never see exactly the same fight. We keep the server's true positions for a few seconds.
@@ -6,14 +6,17 @@
 import { WIDTH, HEIGHT, WORLD_WIDTH } from './movement.js';
 import { WORLD_HEIGHT } from './kitchen.js';
 import { drawKettle } from './kettle.js';
-import { drawShot } from './effects.js';
+import { drawShot, Effects } from './effects.js';
 import { mixWorlds, DELAY, TICKS_PER_SECOND } from './snapshots.js';
 
 const TICKS_KEPT = 200;       // enough for the part that we show and the longest delay
 const TICKS_SHOWN = 60;
 const PLAY_SPEED = 0.5;
-const SECONDS_AT_END = 1.2;   // stand still and grey after the final hit, before starting again
-const SECONDS_BEFORE = 0.8;   // first let the player see the kettle explode
+
+// These two and the replay itself must fit in RESPAWN_TICKS in Fight.java, which is 4 seconds
+const SECONDS_BEFORE = 0.5;   // first let the player see the real explosion
+const SECONDS_AFTER_HIT = 1.4;
+
 const TRUE_PLACE_STRENGTH = 0.35;
 const SMALLEST_VIEW = 420;    // world units
 const LARGEST_VIEW = 1300;
@@ -25,12 +28,17 @@ const info = document.getElementById('death-info');
 const closeButton = document.getElementById('death-close');
 const openButton = document.getElementById('why');
 const screen = document.getElementById('their-screen');
+const blastScreen = document.getElementById('their-blast');
+const prefersStillPicture = matchMedia('(prefers-reduced-motion: reduce)');
+const explosion = new Effects({ canShake: () => !prefersStillPicture.matches, isSilent: true });
 
 let recorded = [];        // the newest worlds from the server, oldest first
 let lastDeath = null;
 let isOpenedByButton = false;
 let knockedOutAt = null;  // seconds, or null
 let startTime = null;     // when the replay on the screen began, or null
+let lastFrameTime = 0;    // seconds
+let hasExploded = false;  // in the replay that is on the screen
 
 function findPlayer(world, id) {
   return world.players.find(player => player.id === id);
@@ -99,13 +107,11 @@ function fitCanvas(canvas) {
   if (canvas.height !== height) canvas.height = height;
 }
 
-// viewer is the player whose screen this is, and other is the player they were fighting.
-function drawScreen(canvas, background, death, viewer, other, tick) {
+// Clears a canvas and points it at the fight. Returns null if there is nothing to draw on.
+function prepareCanvas(canvas, death, tick) {
   fitCanvas(canvas);
-  if (canvas.width === 0) return;
-  const truth = worldAt(death.worlds, tick);
-  const view = chooseView(death, truth);
-  if (!view) return;
+  const view = chooseView(death, worldAt(death.worlds, tick));
+  if (canvas.width === 0 || !view) return null;
   const scale = Math.max(canvas.width / view.width, canvas.height / WORLD_HEIGHT);
   const viewWidth = canvas.width / scale;
   const viewHeight = canvas.height / scale;
@@ -113,8 +119,22 @@ function drawScreen(canvas, background, death, viewer, other, tick) {
   const top = Math.max(0, Math.min(WORLD_HEIGHT - viewHeight, view.centreY - viewHeight / 2));
 
   const context = canvas.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
   context.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+  return context;
+}
+
+// viewer is the player whose screen this is, and other is the player they were fighting.
+function drawFight(background, death, viewer, other, tick, isAfterHit) {
+  const context = prepareCanvas(screen, death, tick);
+  if (!context) return;
   context.drawImage(background, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  const truth = worldAt(death.worlds, tick);
+  if (isAfterHit) {   // the other kettle is now part of the explosion
+    drawPlayer(context, truth, viewer.id, viewer.name);
+    return;
+  }
 
   const seen = worldAt(death.worlds, tick - viewer.delay);
   const isFrom = player => shot => shot.ownerId === player.id;
@@ -129,6 +149,25 @@ function drawScreen(canvas, background, death, viewer, other, tick) {
   drawPlayer(context, truth, viewer.id, viewer.name);
   for (const shot of truth.shots.filter(isFrom(viewer))) drawShot(context, shot);   // your own shots start at once
   for (const shot of seen.shots.filter(isFrom(other))) drawShot(context, shot);
+}
+
+// The explosion starts where the viewer saw the other kettle.
+function drawExplosion(death, viewer, other, tick, isAfterHit, elapsed) {
+  const context = prepareCanvas(blastScreen, death, tick);
+  if (!context || !isAfterHit) return;
+  if (!hasExploded) {
+    hasExploded = true;
+    const kettle = findPlayer(worldAt(death.worlds, tick - viewer.delay), other.id);
+    if (kettle) explosion.addBoilOver(kettle);
+  }
+  explosion.update([], { shots: [], items: [] }, elapsed, null);
+  explosion.drawParticles(context);
+}
+
+function startReplay(seconds) {
+  startTime = seconds;
+  hasExploded = false;
+  explosion.clear();
 }
 
 function drawPlayer(context, world, id, name) {
@@ -155,8 +194,8 @@ export function showDeathReplay(background, seconds, { isKnockedOut, isRoundOver
   if (!isRoundOver) isOpenedByButton = false;
   openButton.hidden = lastDeath === null;
   knockedOutAt = isKnockedOut ? knockedOutAt ?? seconds : null;
-  const hasExploded = knockedOutAt !== null && seconds - knockedOutAt > SECONDS_BEFORE;
-  const isWanted = isRoundOver ? isOpenedByButton : hasExploded;
+  const hasSeenExplosion = knockedOutAt !== null && seconds - knockedOutAt > SECONDS_BEFORE;
+  const isWanted = isRoundOver ? isOpenedByButton : hasSeenExplosion;
   panel.hidden = !isWanted || lastDeath === null;
   closeButton.hidden = !isOpenedByButton;
   if (panel.hidden) {
@@ -164,17 +203,22 @@ export function showDeathReplay(background, seconds, { isKnockedOut, isRoundOver
     return;
   }
 
-  startTime ??= seconds;
-  const { me, shooter, endTick } = lastDeath;
+  const elapsed = startTime === null ? 0 : seconds - lastFrameTime;
+  lastFrameTime = seconds;
   const secondsToPlay = TICKS_SHOWN / TICKS_PER_SECOND / PLAY_SPEED;
-  const played = (seconds - startTime) % (secondsToPlay + SECONDS_AT_END);
-  const ticksPlayed = Math.min(TICKS_SHOWN, played * PLAY_SPEED * TICKS_PER_SECOND);
+  // During a round you come back right after the end, so only the button plays it again and again
+  const isFinished = isOpenedByButton && seconds - startTime > secondsToPlay + SECONDS_AFTER_HIT;
+  if (startTime === null || isFinished) startReplay(seconds);
+  const { me, shooter, endTick } = lastDeath;
+  const ticksPlayed = Math.min(TICKS_SHOWN, (seconds - startTime) * PLAY_SPEED * TICKS_PER_SECOND);
   const tick = endTick - TICKS_SHOWN + ticksPlayed;
 
   setText(title, `${shooter.name} boiled you over!`);
   setText(info, explain(lastDeath));
-  screen.classList.toggle('after-hit', ticksPlayed === TICKS_SHOWN);
-  drawScreen(screen, background, lastDeath, shooter, me, tick);
+  const isAfterHit = ticksPlayed === TICKS_SHOWN;
+  screen.classList.toggle('after-hit', isAfterHit);
+  drawFight(background, lastDeath, shooter, me, tick, isAfterHit);
+  drawExplosion(lastDeath, shooter, me, tick, isAfterHit, elapsed);
 }
 
 openButton.addEventListener('click', () => {

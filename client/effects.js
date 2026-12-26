@@ -21,13 +21,18 @@ const TEXT_SECONDS = 1.2;
 const PICK_UP_DISTANCE = 120;
 const LARGEST_MOVE = 100;     // in one frame. More than this is a jump to a new starting place.
 
-const TRAIL_PUFFS = 6;
-const DROP = new Path2D('M-20 0C-10 -3 -6 -12 4 -12A12 12 0 0 1 4 12C-6 12 -10 3 -20 0Z');   // round at the front
+// A shot is a short stream of boiling water. All these are in world units, before the scales below.
+const STREAM_FRONT = 13;
+const STREAM_LENGTH = 78;
+const STREAM_STEPS = 14;
+const STREAM_THICKNESS = 9.5;
+const ROUND_FRONT = 0.14;    // the part of the length that is round
+const LOOSE_DROPS = 5;
+const WISPS = 4;
 const PEA_GREEN = '#7FD06B';
 const ICE_BLUE = '#BDEBFF';
-const DROP_SHINE = new Path2D('M-1 -6A8 8 0 0 1 10 -1A10 10 0 0 0 -1 -6Z');
 
-// How each weapon stretches the picture of a drop: [length, height]. The sizes fit those in Weapon.java.
+// How each weapon stretches the stream: [length, height]. The sizes fit those in Weapon.java.
 const SHOT_SCALES = {
   DROP: [1, 1],
   TRIPLE: [0.9, 0.9],
@@ -36,7 +41,60 @@ const SHOT_SCALES = {
   JET: [2.4, 0.6],
 };
 
-// A drop of boiling water in the colour of the kettle that fired it, with steam curling behind it.
+// The outline of the stream: a round front, and a tail that waves and gets thinner.
+// The place of the shot moves the wave, so it needs no clock.
+// part goes from 0 at the front to 1 at the end of the tail.
+function traceStream(context, x, thickness, length) {
+  const xAt = part => STREAM_FRONT - part * length;
+  const middleAt = part => Math.sin(x * 0.045 + part * 6) * part * 4;
+  const halfAt = part => thickness * Math.sqrt(Math.min(1, part / ROUND_FRONT)) * (1 - part);
+  context.beginPath();
+  for (let step = 0; step <= STREAM_STEPS; step++) {
+    const part = (step / STREAM_STEPS) ** 1.6;   // more points at the front, where it bends most
+    context.lineTo(xAt(part), middleAt(part) - halfAt(part));
+  }
+  for (let step = STREAM_STEPS; step >= 0; step--) {
+    const part = (step / STREAM_STEPS) ** 1.6;
+    context.lineTo(xAt(part), middleAt(part) + halfAt(part));
+  }
+  context.closePath();
+}
+
+function drawStream(context, x, colour) {
+  // Light steam, so that it looks hot
+  for (let i = 1; i <= WISPS; i++) {
+    context.fillStyle = `rgba(255,255,255,${0.24 - i * 0.045})`;
+    context.beginPath();
+    context.arc(-14 - i * 14, -4 - i * 2 + Math.sin(x * 0.03 + i) * 4, 5 + i * 1.6, 0, FULL_CIRCLE);
+    context.fill();
+  }
+
+  context.lineJoin = 'round';
+  traceStream(context, x, STREAM_THICKNESS, STREAM_LENGTH);
+  context.strokeStyle = 'rgba(20,30,35,0.35)';   // a soft edge, so that it is clear on every wall
+  context.lineWidth = 3;
+  context.stroke();
+  context.fillStyle = colour;
+  context.fill();
+  context.save();
+  context.translate(-3, 0);
+  traceStream(context, x, STREAM_THICKNESS * 0.45, STREAM_LENGTH * 0.55);
+  context.fillStyle = 'rgba(255,255,255,0.85)';   // the hottest part
+  context.fill();
+  context.restore();
+
+  // Droplets that break off and stay behind
+  context.fillStyle = colour;
+  for (let i = 0; i < LOOSE_DROPS; i++) {
+    const part = (x * 0.006 + i / LOOSE_DROPS) % 1;   // 0 near the front, 1 far behind
+    const side = i % 2 === 0 ? 1 : -1;
+    context.beginPath();
+    context.arc(-8 - part * 66, side * (6 + part * 9), 3.2 * (1 - part * 0.6), 0, FULL_CIRCLE);
+    context.fill();
+  }
+}
+
+// Water in the colour of the kettle that fired it. Some weapons fire something else.
 export function drawShot(context, shot) {
   context.save();
   context.translate(shot.x, shot.y);
@@ -60,24 +118,7 @@ export function drawShot(context, shot) {
   }
   const [length, height] = SHOT_SCALES[shot.weapon];
   context.scale(shot.direction * length, height);   // less than 0 turns the picture round
-
-  for (let i = TRAIL_PUFFS; i > 0; i--) {
-    // The place of the shot moves the curl, so it needs no clock
-    const curl = Math.sin(shot.x * 0.05 + i * 0.9) * i * 1.3;
-    context.fillStyle = `rgba(255,255,255,${0.62 - i * 0.09})`;
-    context.beginPath();
-    context.arc(-10 - i * 11, curl, 10 - i * 0.9, 0, FULL_CIRCLE);
-    context.fill();
-  }
-
-  context.fillStyle = colourOf(shot.ownerId);
-  context.strokeStyle = OUTLINE;
-  context.lineWidth = 3;
-  context.fill(DROP);
-  context.stroke(DROP);
-  context.strokeStyle = STEAM;
-  context.lineJoin = 'round';
-  context.stroke(DROP_SHINE);
+  drawStream(context, shot.x, colourOf(shot.ownerId));
   context.restore();
 }
 
@@ -110,7 +151,8 @@ function randomBetween(low, high) {
 }
 
 export class Effects {
-  constructor({ canShake }) {
+  constructor({ canShake, isSilent = false }) {
+    this.isSilent = isSilent;
     this.canShake = canShake;   // false for people who asked their device for less motion
     this.blasts = new Blasts(blast => this.addBurst(blast));
     this.clear();
@@ -276,7 +318,7 @@ export class Effects {
     this.addSteam(x, y, 34, 260);
     this.addDrops(x, y, 24, 560, colour);
     this.addDrops(x, y, 8, 420, '#FFC93C');
-    playBurst();
+    if (!this.isSilent) playBurst();
   }
 
   addSteam(x, y, count, speed) {
