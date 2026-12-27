@@ -1,6 +1,7 @@
 package boilover;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -87,5 +88,29 @@ class BotTest {
         assertEquals(4, bots.play(List.of(new Player(1)), new Fight(new Random(7), GameLength.POINTS_10)).size());
         assertEquals(3, bots.play(List.of(new Player(1), new Player(2)), new Fight(new Random(7), GameLength.POINTS_10)).size());
         assertEquals(0, new Bots(BotLevel.NONE, new Random(7)).play(List.of(new Player(1)), new Fight(new Random(7), GameLength.POINTS_10)).size());
+    }
+
+    /** The ice cube is inside the fridge, and only a kettle at its side can take it. */
+    @Test
+    void comesDownFromTheFridgeToTakeTheIceCube() {
+        Fight fight = new Fight(new Random(7), GameLength.MINUTES_3);
+        Player botPlayer = new Player(100, true, "Bot");
+        Player human = new Player(1);
+        List<Player> players = List.of(botPlayer, human);
+        fight.step(players);   // brings the ice cube
+        botPlayer.x = 1220;
+        botPlayer.y = Kitchen.FRIDGE.y() - Player.HEIGHT;
+        human.x = 2000;
+        Bot bot = new Bot(botPlayer, BotLevel.NORMAL, new Random(7));
+        for (int i = 0; i < 5 * Room.TICKS_PER_SECOND && hasIceCube(fight); i++) {
+            botPlayer.buttons = bot.chooseButtons(players, fight, 2);
+            botPlayer.move();
+            fight.step(players);
+        }
+        assertFalse(hasIceCube(fight), "still at " + botPlayer.x + ", " + botPlayer.y);
+    }
+
+    private static boolean hasIceCube(Fight fight) {
+        return fight.items().stream().anyMatch(item -> item.kind() == Item.Kind.FREEZE);
     }
 }

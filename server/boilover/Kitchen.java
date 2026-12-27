@@ -12,17 +12,19 @@ public final class Kitchen {
     /** You can fly up through a platform that is not solid. */
     record Platform(double x, double y, double w, double h, boolean solid) {}
 
-    /** Fly into the side of one and you come out of the other. */
+    /** Fly into the side of one and you come out of the other. They are not solid, so nobody gets stuck at a closed one. */
     static final List<Platform> MICROWAVES = List.of(
-        new Platform(820, 500, 170, 120, true),
-        new Platform(2960, 500, 170, 120, true));
+        new Platform(820, 500, 170, 120, false),
+        new Platform(2960, 500, 170, 120, false));
+
+    static final Platform FRIDGE = new Platform(1200, 430, 96, 190, true);
 
     static final List<Platform> PLATFORMS = List.of(
         new Platform(0, GROUND, WORLD_WIDTH, 100, true),   // worktop
         new Platform(60, 306, 320, 20, false),             // shelf
         new Platform(858, 262, 350, 20, false),            // shelf
         new Platform(486, 414, 316, 13, false),            // pan rail
-        new Platform(1200, 430, 96, 190, true),            // fridge
+        FRIDGE,
         new Platform(1380, 306, 320, 20, false),           // shelf
         new Platform(1400, 470, 290, 16, false),           // picture shelf
         new Platform(1766, 414, 316, 13, false),           // pan rail

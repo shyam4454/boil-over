@@ -359,6 +359,14 @@ class FightTest {
     }
 
     @Test
+    void nobodyCanHideInFrontOfAMicrowave() {
+        shooter.x = 2800;
+        target.x = 3020;
+        shootAndWait();
+        assertTrue(target.heat > 0);
+    }
+
+    @Test
     void toastFliesOverTheMicrowave() {
         shooter.x = 2760;
         target.x = 3240;
