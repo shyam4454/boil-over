@@ -2,7 +2,7 @@
 
 A multiplayer browser game. Kettles with steam jetpacks fight in a kitchen. Create a game, send the link, and play on a phone, tablet or computer. Bots can fill the empty places.
 
-**Play it now: https://boil-over.onrender.com** (the first start can take a minute, because the free server sleeps)
+**Play it now: https://play.shyamjoy.com** (the first start can take a minute, because the free server sleeps)
 
 ![Five kettles fight in the kitchen](docs/game.png)
 
