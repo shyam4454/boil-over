@@ -27,9 +27,7 @@ class BotTest {
         int rounds = 0;
         boolean wasWon = false;
         for (int tick = 0; tick < 15 * 60 * 60; tick++) {
-            for (Bot bot : bots) bot.player.buttons = bot.chooseButtons(players, fight, 1);
-            for (Player player : players) if (!player.isKnockedOut()) player.move();
-            fight.step(players);
+            playOneTick(bots, players, fight);
             boolean isWon = fight.winner() != null;
             if (isWon && !wasWon) rounds++;
             wasWon = isWon;
@@ -87,5 +85,31 @@ class BotTest {
         assertEquals(4, bots.play(List.of(new Player(1)), new Fight(new Random(7), GameLength.POINTS_10)).size());
         assertEquals(3, bots.play(List.of(new Player(1), new Player(2)), new Fight(new Random(7), GameLength.POINTS_10)).size());
         assertEquals(0, new Bots(BotLevel.NONE, new Random(7)).play(List.of(new Player(1)), new Fight(new Random(7), GameLength.POINTS_10)).size());
+    }
+
+    @Test
+    void aDryBotFillsUpBeforeItFliesOverTheFridge() {
+        Player player = new Player(101, true, "Bot");
+        Player target = new Player(1);
+        Fight fight = new Fight(new Random(7), GameLength.MINUTES_12);
+        fight.step(List.of(player, target));   // the first step moves everyone to a starting place
+        player.x = 1296;   // the right side of the fridge
+        target.x = 400;
+        List<Bot> bots = List.of(new Bot(player, BotLevel.NORMAL, new Random(7)));
+        while ((player.buttons & Movement.FLY) == 0) playOneTick(bots, List.of(player, target), fight);
+        player.water = 0;   // the tank is empty while it still presses fly
+        int ticks = 0;
+        while (player.x > 1290 && ticks < 10 * Room.TICKS_PER_SECOND) {
+            playOneTick(bots, List.of(player, target), fight);
+            ticks++;
+        }
+        assertTrue(ticks < 6 * Room.TICKS_PER_SECOND, "beside the fridge for " + ticks + " ticks");
+    }
+
+    private static void playOneTick(List<Bot> bots, List<Player> players, Fight fight) {
+        for (Bot bot : bots) bot.player.buttons = bot.chooseButtons(players, fight, 1);
+        for (Player player : players) if (!player.isKnockedOut()) player.move();
+        Spacing.slideApart(players);
+        fight.step(players);
     }
 }
