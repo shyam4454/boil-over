@@ -90,6 +90,15 @@ function isSameShot(own, fromServer) {
   return isSamePress(own, fromServer) && own.weapon === fromServer.weapon && own.part === fromServer.part;
 }
 
+function betweenSteps(shot, part) {
+  if (shot.hasEnded) return shot;   // exactly where it hit
+  return {
+    ...shot,
+    x: shot.xBefore + (shot.x - shot.xBefore) * part,
+    y: shot.yBefore + (shot.y - shot.yBefore) * part,
+  };
+}
+
 export class OwnShots {
   constructor() {
     this.clear();
@@ -113,6 +122,8 @@ export class OwnShots {
       shot.age++;
       shot.isAtItsEnd = false;
       if (shot.hasEnded) continue;
+      shot.xBefore = shot.x;
+      shot.yBefore = shot.y;
       moveShot(shot);
       shot.hasHitKettle = others.some(player => hitsKettle(shot, player));
       shot.hasEnded = shot.hasHitKettle || hasReachedItsEnd(shot);
@@ -151,7 +162,8 @@ export class OwnShots {
   }
 
   // Puts your own shots in the place of the server's copies.
-  mixWith(serverShots, myId) {
+  // part is how much of the time to the next step has passed. See drawnPlayer() in prediction.js.
+  mixWith(serverShots, myId, part) {
     const myServerShots = serverShots.filter(shot => shot.ownerId === myId);
     // You had just taken or lost a weapon, so we guessed the wrong one. Show only the server's shot.
     this.list = this.list.filter(own =>
@@ -169,7 +181,8 @@ export class OwnShots {
       if (own.wasSeenOnServer && !isOnServer) own.hasEnded = true;   // it hit something that ours missed
       own.wasSeenOnServer ||= isOnServer;
     }
-    return [...visible, ...this.list.filter(own => !own.hasEnded || own.isAtItsEnd)];
+    const ownVisible = this.list.filter(own => !own.hasEnded || own.isAtItsEnd);
+    return [...visible, ...ownVisible.map(own => betweenSteps(own, part))];
   }
 
   replaces(serverShot) {

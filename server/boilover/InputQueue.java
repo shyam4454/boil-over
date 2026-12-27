@@ -10,8 +10,11 @@ import java.util.ArrayDeque;
  * None of them waits for anything, so neither thread can hold up the other for long.
  */
 final class InputQueue {
-    /** 6 presses are 0.1 seconds. More would make this player appear late to everyone else. */
-    static final int LIMIT = 6;
+    /**
+     * After a pause on the internet, late presses arrive together. With fewer places we would drop some, and the
+     * kettle would jump back on the screen. With more, this player would appear late to everyone else.
+     */
+    static final int LIMIT = 8;
 
     /** After half a second without a press, the browser has probably lost its connection. */
     static final int LONGEST_REPEAT = Room.TICKS_PER_SECOND / 2;

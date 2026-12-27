@@ -131,7 +131,7 @@ const MY_NAME_COLOUR = '#FFC93C';   // so that you find yourself quickly
 const WIDEST_BACKGROUND = 8000;     // pixels. Phones and tablets refuse a much larger picture.
 const RESIZE_PAUSE = 200;           // milliseconds
 const LONGEST_CAMERA_MOVE = 1000;   // world units. For more than this, jump.
-const CAMERA_FOLLOW = 0.12;   // the part of the remaining distance that the camera moves each frame
+const CAMERA_FOLLOW = 0.12;   // the part of the remaining distance that the camera moves in one step
 
 let scale = 1;           // screen pixels for one unit in the world
 let background = null;   // the kitchen, drawn once and then copied, which is much faster
@@ -166,13 +166,13 @@ function makeBackground() {
   drawKitchen(backgroundContext, drawnSky);
 }
 
-function moveCamera(player) {
+function moveCamera(player, elapsed) {
   const viewWidth = canvas.width / scale;
   const centred = player.x + WIDTH / 2 - viewWidth / 2;
   const target = Math.max(0, Math.min(player.kitchenWidth - viewWidth, centred));
   const isFarAway = Math.abs(target - cameraX) > LONGEST_CAMERA_MOVE;   // you went through a microwave
   if (isFarAway) cameraX = target;
-  else cameraX += (target - cameraX) * CAMERA_FOLLOW;
+  else cameraX += (target - cameraX) * (1 - (1 - CAMERA_FOLLOW) ** (elapsed / DT));   // the same speed on every screen
 }
 
 function drawBackground({ brokenJars, kitchenWidth }) {
@@ -339,13 +339,14 @@ function playFrame(elapsed) {
   }
   snapshots.advance(elapsed);
 
-  const me = { ...prediction.drawnPlayer(), id: net.myId ?? 0, name: myName };
+  const part = unusedTime / DT;
+  const me = { ...prediction.drawnPlayer(part), id: net.myId ?? 0, name: myName };
   const world = net.online ? snapshots.world(me) : NO_WORLD;
   showHitsLate(me, world);
   const others = world.players.filter(player => player.id !== me.id);
   const players = [...others, me];   // you are last, so that you are drawn in front
-  moveCamera(me);
-  const shots = ownShots.mixWith(world.shots, me.id);
+  moveCamera(me, elapsed);
+  const shots = ownShots.mixWith(world.shots, me.id, part);
   effects.update(players, { ...world, shots }, elapsed, me.id);
   const seconds = performance.now() / 1000;
   drawBackground(world);

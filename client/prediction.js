@@ -27,6 +27,7 @@ export class Prediction {
     // How far the drawing is from the true position. It shrinks to nothing, which hides corrections.
     this.errorX = 0;
     this.errorY = 0;
+    this.placeBefore = { x: this.player.x, y: this.player.y };   // where it was drawn before the last step
   }
 
   // Without a server there is no fight, so a knocked out kettle must be able to move again.
@@ -43,6 +44,8 @@ export class Prediction {
   }
 
   playStep(buttons) {
+    const { x, y } = this.drawnPlayer();
+    this.placeBefore = { x, y };
     this.player.buttons = buttons;
     if (!this.player.knockedOut) this.move(buttons);
     this.errorX *= KEEP_ERROR;
@@ -93,7 +96,14 @@ export class Prediction {
     this.unusedInputs.splice(0, this.unusedInputs.length - unusedCount);
   }
 
-  drawnPlayer() {
-    return { ...this.player, x: this.player.x + this.errorX, y: this.player.y + this.errorY };
+  // part is how much of the time to the next step has passed, from 0 to 1. A screen does not refresh exactly
+  // with our steps. Without this, some frames would show no movement and others twice as much.
+  drawnPlayer(part = 1) {
+    const x = this.player.x + this.errorX;
+    const y = this.player.y + this.errorY;
+    const { x: xBefore, y: yBefore } = this.placeBefore;
+    const hasJumped = Math.hypot(x - xBefore, y - yBefore) > LARGEST_SLIDE;   // through a microwave, or back after a knock out
+    if (hasJumped) return { ...this.player, x, y };
+    return { ...this.player, x: xBefore + (x - xBefore) * part, y: yBefore + (y - yBefore) * part };
   }
 }
