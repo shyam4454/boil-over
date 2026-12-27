@@ -4,13 +4,14 @@
 // a little in the past. Then we usually know the position before and after that moment,
 // and can draw a point between them.
 
-import { SMALL_KITCHEN } from './movement.js';
+import { PLATFORMS, SMALL_KITCHEN, touches } from './movement.js';
 
 export const TICKS_PER_SECOND = 60;
 export const DELAY = 6;              // ticks, which is 0.1 seconds: the time between two snapshots, twice
 const CLOCK_CORRECTION = 0.1; // the part of a clock error that we fix with each snapshot
 const TICKS_AT_THE_END = 1.5;     // at least one frame, also when frames are a little uneven
 const LARGEST_MOVE = 300;         // between two snapshots
+const LONGEST_COAST = 8;          // ticks that the others keep moving when the next message is late
 const LARGEST_CLOCK_ERROR = 30;   // ticks. After a longer gap, such as a hidden page, jump.
 
 // While you are alone, or before the first message
@@ -30,6 +31,16 @@ function playerBetween(older, newer, part) {
     vx: between(older.vx, newer.vx, part),
     flipped: between(older.flipped, Math.min(older.flipped, newer.flipped), part),   // so that it turns smoothly
   };
+}
+
+// Its last speed is a good guess for a short time. A kettle that stands stays where it is.
+function coast(player, ticks) {
+  if (player.knockedOut || player.frozen > 0) return player;
+  const seconds = ticks / TICKS_PER_SECOND;
+  const x = player.x + player.vx * seconds;
+  const y = player.onGround ? player.y : player.y + player.vy * seconds;
+  const isInsideSomething = PLATFORMS.some(platform => platform.solid && touches({ x, y }, platform));
+  return isInsideSomething ? player : { ...player, x, y };
 }
 
 function shotBetween(older, newer, part) {
@@ -102,11 +113,18 @@ export class Snapshots {
     while (this.list.length > 1 && this.list[1].tick <= this.drawnTick) this.list.shift();
   }
 
+  // The next message is late. Without a guess, every other kettle would stand still for a moment.
+  guessAfter(newest) {
+    if (newest.winnerId !== 0) return newest;
+    const ticks = Math.max(0, Math.min(LONGEST_COAST, this.drawnTick - newest.tick));
+    return { ...newest, players: newest.players.map(player => coast(player, ticks)) };
+  }
+
   // The world at the moment that we draw now. me is your own kettle as it is drawn.
   world(me) {
     const [older, newer] = this.list;
     if (!older) return NO_WORLD;
-    if (!newer) return older;   // the next message is late, so wait at the last known place
+    if (!newer) return this.guessAfter(older);
     const world = mixWorlds(older, moveHitsToKettles(newer, me), this.drawnTick);
     // The end of a shot is only in one snapshot. Draw it for one more moment, so that you see it touch.
     if (this.drawnTick - older.tick < TICKS_AT_THE_END) {

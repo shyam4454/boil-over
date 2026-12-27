@@ -14,7 +14,7 @@ const TUNNEL_STRENGTH = 0.7;
 const TUNNEL_RINGS = 7;
 const TUNNEL_NUMBERS = 12;     // the numbers of a clock
 
-const PORTAL_RADIUS = 56;      // it covers the door, but not the buttons beside it
+const PORTAL_RADIUS = 37;      // with its edge, it just fits in the glass of the door
 const SPIRAL_ARMS = 5;
 const SPIRAL_STEPS = 12;
 const PORTAL_DARK = '#0B2B4A';
