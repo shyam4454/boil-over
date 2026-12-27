@@ -99,7 +99,7 @@ class DifficultyTest {
         Player botPlayer = new Player(100, true, "Bot");
         Player shooter = new Player(1);
         List<Player> players = List.of(shooter, botPlayer);
-        Fight fight = fightAt(3, new Random(7), players);
+        Fight fight = fightAt(5, new Random(7), players);
         shooter.x = 300;
         botPlayer.x = 480;
         shooter.safeTicks = 0;
@@ -107,7 +107,7 @@ class DifficultyTest {
         fight.step(players);
         Bot bot = new Bot(botPlayer, BotLevel.NORMAL, new Random(7));
         int buttons = 0;
-        for (int i = 0; i < 12; i++) buttons = bot.chooseButtons(players, fight, 3);
+        for (int i = 0; i <= BotLevel.NORMAL.thinkTicks(1); i++) buttons = bot.chooseButtons(players, fight, 5);
         assertTrue((buttons & Movement.FLY) != 0);
     }
 }

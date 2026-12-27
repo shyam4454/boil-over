@@ -3,11 +3,11 @@ package boilover;
 /** How well the bots of a room play. The browser chooses one when it creates the room. They get better each round. */
 enum BotLevel {
     NONE(0, 0, 0, 0),
-    EASY(30, 0.15, 3, 5),
-    NORMAL(12, 0.6, 2, 3);
+    EASY(45, 0.08, 4, 5),
+    NORMAL(26, 0.22, 3, 5);
 
-    private static final double FASTER_EACH_LEVEL = 0.1;
-    private static final double MORE_SHOTS_EACH_LEVEL = 0.15;   // of the chances that it did not take before
+    private static final double FASTER_EACH_LEVEL = 0.07;
+    private static final double MORE_SHOTS_EACH_LEVEL = 0.08;   // of the chances that it did not take before
 
     private final int thinkTicks;
     private final double shootChance;
@@ -21,7 +21,7 @@ enum BotLevel {
         this.dodgesFrom = dodgesFrom;
     }
 
-    /** Ticks between two decisions. 12 is one fifth of a second, like a person's reaction. */
+    /** Ticks between two decisions. 26 is a little less than half a second. Four bots fight you, so each one must be slower than a person. */
     int thinkTicks(int level) {
         return (int) Math.round(thinkTicks * (1 - FASTER_EACH_LEVEL * (level - 1)));
     }

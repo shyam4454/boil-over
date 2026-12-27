@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class BotTest {
     private static final int GAMES_TO_COMPARE = 20;
 
-    /** Plays bots against each other for ten minutes of game time. The seed makes every run the same. */
+    /** Plays bots against each other for 15 minutes of game time. The seed makes every run the same. */
     @Test
     void botsFightAndNeverGetStuckForLong() {
         List<Bot> bots = new ArrayList<>();
@@ -26,7 +26,7 @@ class BotTest {
         Fight fight = new Fight(random, GameLength.POINTS_10);
         int rounds = 0;
         boolean wasWon = false;
-        for (int tick = 0; tick < 10 * 60 * 60; tick++) {
+        for (int tick = 0; tick < 15 * 60 * 60; tick++) {
             for (Bot bot : bots) bot.player.buttons = bot.chooseButtons(players, fight, 1);
             for (Player player : players) if (!player.isKnockedOut()) player.move();
             fight.step(players);
