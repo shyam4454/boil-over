@@ -88,8 +88,8 @@ function drawPanRail(context, rail) {
 
 function drawShelvesAndRails(context) {
   for (const platform of PLATFORMS) {
-    // The solid platforms and the microwaves have their own drawings
-    if (platform.solid || MICROWAVES.includes(platform)) continue;
+    // The solid platforms are the worktop and the fridge. They have their own drawings.
+    if (platform.solid) continue;
     const isPanRail = platform.h <= 15;   // pan rails are thinner than shelves
     if (isPanRail) drawPanRail(context, platform);
     else drawShelf(context, platform);

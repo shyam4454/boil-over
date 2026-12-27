@@ -77,7 +77,6 @@ final class Bot {
         Item nearest = null;
         double shortest = ITEM_DISTANCE;
         for (Item item : items) {
-            if (item.kind() == Item.Kind.FREEZE && isAboveFridge()) continue;
             double distance = Math.hypot(item.x() - player.centreX(), item.y() - player.centreY());
             if (distance < shortest) {
                 nearest = item;
@@ -138,11 +137,6 @@ final class Bot {
             if (gap >= 0 && gap < DISTANCE_TO_MICROWAVE && isLower) return true;
         }
         return false;
-    }
-
-    /** The ice cube is inside the fridge. From above, the bot would press down on the top for ever. */
-    private boolean isAboveFridge() {
-        return player.y + Player.HEIGHT <= Kitchen.FRIDGE.y();
     }
 
     private int dropFromShelf() {

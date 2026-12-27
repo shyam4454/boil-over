@@ -28,10 +28,9 @@ export const LEFT = 1, RIGHT = 2, FLY = 4, DOWN = 8, SHOOT = 16;
 
 // Fly into the side of one and you come out of the other.
 export const MICROWAVES = [
-  { x: 820, y: 500, w: 170, h: 120, solid: false },
-  { x: 2960, y: 500, w: 170, h: 120, solid: false },
+  { x: 820, y: 500, w: 170, h: 120, solid: true },
+  { x: 2960, y: 500, w: 170, h: 120, solid: true },
 ];
-const DOOR_DEPTH = 8;   // a little more than one step at top speed. Deeper than this, you are already in front of it.
 const MICROWAVE_WAIT = 300;   // steps until the same kettle can go through again: 5 seconds
 
 // x, y, width, height, solid. You can fly up through a shelf that is not solid.
@@ -81,13 +80,6 @@ export function isAtTap(p, tap) {
   return Math.abs(p.x + WIDTH / 2 - tap - 60) < 62 && p.y > GROUND - HEIGHT - 70;
 }
 
-// Only the side counts. A microwave that opens again must not take a kettle that is in front of it.
-function isEntering(p, microwave) {
-  if (p.vx === 0 || !touches(p, microwave)) return false;
-  const depth = p.vx > 0 ? p.x + WIDTH - microwave.x : microwave.x + microwave.w - p.x;
-  return depth < DOOR_DEPTH;
-}
-
 // It keeps its speed, so it leaves the other microwave on the far side.
 function goThroughMicrowave(p, entrance) {
   const exit = entrance === MICROWAVES[0] ? MICROWAVES[1] : MICROWAVES[0];
@@ -101,14 +93,15 @@ function moveSideways(p) {
   if (p.x > p.kitchenWidth - WIDTH) { p.x = p.kitchenWidth - WIDTH; p.vx = 0; }
   for (const r of PLATFORMS) {
     if (r.solid && touches(p, r)) {
+      if (MICROWAVES.includes(r) && p.microwaveWait === 0 && p.vx !== 0) {
+        goThroughMicrowave(p, r);
+        return;
+      }
       if (p.vx > 0) p.x = r.x - WIDTH;
       else if (p.vx < 0) p.x = r.x + r.w;
       p.vx = 0;
     }
   }
-  if (p.microwaveWait > 0) return;   // closed, so you fly past in front of it
-  const entrance = MICROWAVES.find(microwave => isEntering(p, microwave));
-  if (entrance) goThroughMicrowave(p, entrance);
 }
 
 function moveVertically(p, buttons) {

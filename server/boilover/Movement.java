@@ -26,9 +26,6 @@ public final class Movement {
 
     private static final int MICROWAVE_WAIT = 300;   // steps until the same kettle can go through again: 5 seconds
 
-    /** A little more than one step at top speed. Deeper than this, a kettle is already in front of the microwave. */
-    private static final double DOOR_DEPTH = 8;
-
     static final int LEFT = 1, RIGHT = 2, FLY = 4, DOWN = 8, SHOOT = 16;
 
     private static final double MAX_FALL_SPEED = 620;
@@ -114,25 +111,15 @@ public final class Movement {
 
         for (Kitchen.Platform platform : Kitchen.PLATFORMS) {
             if (!platform.solid() || !touches(p, platform)) continue;
+            if (Kitchen.MICROWAVES.contains(platform) && p.microwaveWait == 0 && p.vx != 0) {
+                goThroughMicrowave(p, platform);
+                return;
+            }
             // Put the kettle back against the side that it hit
             if (p.vx > 0) p.x = platform.x() - Player.WIDTH;
             else if (p.vx < 0) p.x = platform.x() + platform.w();
             p.vx = 0;
         }
-
-        if (p.microwaveWait > 0) return;   // closed, so you fly past in front of it
-        for (Kitchen.Platform microwave : Kitchen.MICROWAVES) {
-            if (!isEntering(p, microwave)) continue;
-            goThroughMicrowave(p, microwave);
-            return;
-        }
-    }
-
-    /** Only the side counts. A microwave that opens again must not take a kettle that is in front of it. */
-    private static boolean isEntering(Player p, Kitchen.Platform microwave) {
-        if (p.vx == 0 || !touches(p, microwave)) return false;
-        double depth = p.vx > 0 ? p.x + Player.WIDTH - microwave.x() : microwave.x() + microwave.w() - p.x;
-        return depth < DOOR_DEPTH;
     }
 
     /** It keeps its speed, so it leaves the other microwave on the far side. */

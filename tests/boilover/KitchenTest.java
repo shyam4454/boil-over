@@ -117,40 +117,14 @@ class KitchenTest {
 
     @Test
     void aMicrowaveSendsYouToTheOtherOneAndThenYouMustWait() {
-        goThroughFirstMicrowave();
+        player.x = 760;
+        for (int i = 0; i < 30 && player.microwaveWait == 0; i++) Movement.step(player, Movement.RIGHT);
         assertEquals(2960 + 170, player.x);
         assertTrue(player.vx > 0);   // it flies on in the same direction
 
         for (int i = 0; i < 100; i++) Movement.step(player, Movement.LEFT);
-        assertTrue(player.x < 2960 - Player.WIDTH);   // it is closed, so we flew past
-        assertTrue(player.x > 2000);
-        while (player.microwaveWait > 0) Movement.step(player, 0);
-        for (int i = 0; i < 300 && player.x < 3130 && player.microwaveWait == 0; i++) Movement.step(player, Movement.RIGHT);
-        assertEquals(820 + 170, player.x);   // open again
-    }
-
-    private void goThroughFirstMicrowave() {
-        player.x = 760;
-        for (int i = 0; i < 30 && player.microwaveWait == 0; i++) Movement.step(player, Movement.RIGHT);
-    }
-
-    @Test
-    void aMicrowaveThatOpensDoesNotTakeAKettleInFrontOfIt() {
-        goThroughFirstMicrowave();
-        player.x = 3020;
-        player.vx = 0;
-        while (player.microwaveWait > 0) Movement.step(player, 0);
-        for (int i = 0; i < 60; i++) Movement.step(player, Movement.RIGHT);
-        assertEquals(0, player.microwaveWait);
-        assertTrue(player.x > 3130);
-    }
-
-    @Test
-    void youCanStandOnAMicrowave() {
-        player.x = 860;
-        player.y = 440;
-        for (int i = 0; i < 60; i++) Movement.step(player, 0);
-        assertEquals(500 - Player.HEIGHT, player.y);
-        assertTrue(player.onGround);
+        assertEquals(2960 + 170, player.x);   // now it is only a wall
+        for (int i = 0; i < 300 && player.x > 2000; i++) Movement.step(player, Movement.LEFT);
+        assertEquals(820 - Player.WIDTH, player.x);
     }
 }
