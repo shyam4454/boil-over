@@ -204,60 +204,8 @@ button:disabled { opacity: 0.6; cursor: default; }
 
 /* The start screen. The kettles fight on the right, so the words stay on the darker left side. */
 .menu-open header, .menu-open #scores, .menu-open #banner, .menu-open #results, .menu-open #death { display: none; }
-/* ---- Until the game is here. See early.js. */
-.invited .for-host, :root:not(.invited) .for-friend { display: none; }
-
-/* A button that somebody has pressed too early */
-#start-form [aria-busy] { position: relative; color: transparent; }
-#start-form [aria-busy]::after {
-  content: 'Starting…';
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--cream);
-}
-#start-form .main-button[aria-busy]::after { color: var(--dark); }
-
-/* The kitchen fades in, and the small kettle makes place for the real ones. */
-#game, #warm-up { transition: opacity 0.3s; }
-.loading #game { opacity: 0; }
-#warm-up {
-  position: absolute;
-  top: 50%;
-  right: 20%;
-  width: 130px;
-  translate: 50% -60%;
-  opacity: 0;
-  pointer-events: none;
-}
-.loading #warm-up { opacity: 1; }
-#warm-up .handle { fill: none; stroke: #221C18; stroke-width: 9; }
-#warm-up .metal { fill: #FF6A3D; stroke: #221C18; stroke-width: 5; stroke-linejoin: round; }
-#warm-up .base, #warm-up .pupil { fill: #221C18; }
-#warm-up .eye, #warm-up .steam { fill: #FFFFFF; }
-#warm-up .steam circle { opacity: 0; }
-@media (orientation: portrait) {
-  #warm-up { top: 16%; right: 50%; width: 104px; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .loading #warm-up .kettle { animation: shake 0.16s infinite alternate; transform-origin: 60px 108px; }
-  .loading #warm-up .steam circle { animation: steam 1.2s infinite; }
-  .loading #warm-up .steam circle:nth-child(2) { animation-delay: 0.4s; }
-  .loading #warm-up .steam circle:nth-child(3) { animation-delay: 0.8s; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #game, #warm-up { transition: none; }
-}
-@keyframes shake {
-  from { transform: rotate(-1.5deg); }
-  to { transform: rotate(1.5deg); }
-}
-@keyframes steam {
-  from { transform: translate(0, 0); opacity: 0.8; }
-  to { transform: translate(-6px, -26px); opacity: 0; }
-}
-
+/* Without the code the buttons would do nothing. They keep their place, so that nothing jumps. */
+.loading #start-form { visibility: hidden; }
 #menu {
   position: absolute;
   inset: 0;

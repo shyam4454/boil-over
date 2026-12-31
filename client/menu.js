@@ -7,6 +7,7 @@ const menu = document.getElementById('menu');
 const menuMessage = document.getElementById('menu-message');
 const startForm = document.getElementById('start-form');
 const nameBox = document.getElementById('name');
+const lengthRow = document.getElementById('length-row');
 const lengthBox = document.getElementById('length');
 const createButton = document.getElementById('create');
 const easyButton = document.getElementById('easy');
@@ -22,6 +23,7 @@ const REFUSED_MESSAGES = {
 
 // The page hides the game bar and the scores while the menu is open. See style.css.
 function setMenuOpen(isOpen) {
+  document.body.classList.remove('loading');   // now the buttons work
   menu.hidden = !isOpen;
   document.body.classList.toggle('menu-open', isOpen);
 }
@@ -31,15 +33,19 @@ export function isMenuOpen() {
 }
 
 function openMenu(message) {
-  // A friend who opens an invite link needs only one button, because the host has chosen the rest.
-  // early.js does the same before the first picture, and style.css shows the right parts.
-  document.documentElement.classList.toggle('invited', roomInAddress() !== null);
+  // A friend who opens an invite link needs only one button
+  const isInvited = roomInAddress() !== null;
+  createButton.textContent = isInvited ? 'Join game' : 'Play with friends';
+  lengthRow.hidden = isInvited;   // the friend who made the game has chosen
+  easyButton.hidden = isInvited;
+  normalButton.hidden = isInvited;
+  practiseButton.hidden = isInvited;
 
   menuMessage.textContent = message;
   setGameMenuOpen(false);
   setMenuOpen(true);
   inviteButton.hidden = true;
-  if (!startForm.contains(document.activeElement)) createButton.focus();   // somebody may be typing already
+  createButton.focus();
 }
 
 function closeMenu() {
@@ -85,14 +91,6 @@ export function showRefused(reason) {
 function chosenName() {
   nameBox.value = saveName(nameBox.value);
   return nameBox.value;
-}
-
-// Does what somebody asked for before the game was here. See early.js.
-function pressEarlyChoice() {
-  const button = startForm.querySelector('[aria-busy]');
-  if (!button) return;
-  button.click();
-  button.removeAttribute('aria-busy');
 }
 
 // The game calls this once, with what to do for each choice:
@@ -156,8 +154,6 @@ export function startMenu({ joinRoom, practiseOffline, endGame }) {
     openMenu('');
   });
 
-  if (nameBox.value === '') nameBox.value = loadName();   // somebody may have typed already
+  nameBox.value = loadName();
   openMenu('');
-  document.body.classList.remove('loading');
-  pressEarlyChoice();
 }

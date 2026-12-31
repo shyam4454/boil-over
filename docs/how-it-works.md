@@ -74,7 +74,6 @@ When another player boils you over, you see the last moment on that player's scr
 | `client/time-travel.js` | Draws the trip through the microwaves |
 | `client/lid-blocks.js` | The picture when a lid sends a shot back |
 | `client/kitchen.js`, `client/decorations.js`, `client/draw.js` | Draw the background once |
-| `client/early.js` | Runs before the page is drawn, so that the start buttons work at once |
 | `client/menu.js`, `client/name.js`, `client/demo.js` | Start screen, your name, and the small fight behind it |
 | `client/scene.js`, `client/results.js` | Scores and the Replay panel |
 | `client/audio.js`, `client/sound.js`, `client/music.js` | The synthesizer, the sounds of the fight, and the kitchen music |
