@@ -96,7 +96,13 @@ class Room {
     private Player newPlayer(String wantedName) {
         int id = firstFreeId();
         String key = UUID.randomUUID().toString();   // Java makes it so that nobody can guess it
-        return new Player(id, false, PlayerName.clean(wantedName, "Player " + id), key);
+        String name = PlayerName.makeUnique(PlayerName.clean(wantedName, "Player " + id), usedNames());
+        return new Player(id, false, name, key);
+    }
+
+    /** Not the names of players who have left. Otherwise you would get a number when you load the page again. */
+    private List<String> usedNames() {
+        return players.values().stream().map(player -> player.name).toList();
     }
 
     /**
