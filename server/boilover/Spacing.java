@@ -3,46 +3,53 @@ package boilover;
 import java.util.List;
 
 /**
- * Pushes overlapping kettles apart. You feel a soft bump, and nobody can hide inside another kettle.
- * The push is slower than a flying kettle, so a kettle that keeps flying still gets past.
- * client/spacing.js does the same for your own kettle.
+ * Makes kettles solid from the side. You can push another kettle, but you must fly over or under it to pass.
+ * client/spacing.js does the same calculations in the browser.
  */
 final class Spacing {
-    /** World units for each kettle in one tick. A flying kettle moves about 5. */
-    static final double SLIDE = 1.8;
+    /** One push can move a kettle into the next one, so we look several times in one tick. */
+    static final int PASSES = 4;
+
+    /** World units for each kettle in one pass. In one tick this is a little more than it can fly, so nobody gets through. */
+    static final double PUSH = 1.5;
+
+    /** Less than the picture, so that you can fly closely over a handle. */
+    static final double SOLID_HEIGHT = 36;
 
     private Spacing() {
     }
 
     /** Call this once for each tick, after everyone has moved. */
     static void slideApart(List<Player> players) {
-        double[] slides = new double[players.size()];   // all of them first, so that the order does not matter
-        for (int i = 0; i < players.size(); i++) {
-            for (Player other : players) slides[i] += slideAwayFrom(players.get(i), other);
-        }
-        for (int i = 0; i < players.size(); i++) {
-            slide(players.get(i), Math.clamp(slides[i], -SLIDE, SLIDE));   // several kettles together cannot hold one
+        for (int pass = 0; pass < PASSES; pass++) {
+            for (int i = 0; i < players.size(); i++) {
+                for (int j = i + 1; j < players.size(); j++) pushApart(players.get(i), players.get(j));
+            }
         }
     }
 
-    /** How far to move the player because of one other kettle. A minus number is to the left. */
-    private static double slideAwayFrom(Player player, Player other) {
-        if (player == other || player.isKnockedOut() || other.isKnockedOut()) return 0;
-        double distanceX = player.x - other.x;
-        double overlap = Player.WIDTH - Math.abs(distanceX);
-        boolean isOverlapping = overlap > 0 && Math.abs(player.y - other.y) < Player.HEIGHT;
-        if (!isOverlapping) return 0;
-        boolean goesLeft = distanceX == 0 ? player.id < other.id : distanceX < 0;
-        double size = Math.min(SLIDE, overlap / 2);   // stop exactly side by side
-        return goesLeft ? -size : size;
+    private static void pushApart(Player player, Player other) {
+        if (player.isKnockedOut() || other.isKnockedOut()) return;
+        double overlap = Player.WIDTH - Math.abs(player.x - other.x);
+        if (overlap <= 0 || Math.abs(player.y - other.y) >= SOLID_HEIGHT) return;
+        boolean isLeft = player.x == other.x ? player.id < other.id : player.x < other.x;
+        Player left = isLeft ? player : other;
+        Player right = isLeft ? other : player;
+        double size = Math.min(PUSH, overlap / 2);
+        boolean hasLeftMoved = slide(left, -size);
+        boolean hasRightMoved = slide(right, size);
+        // One stands against a wall, so the other must go back the whole way
+        if (!hasLeftMoved) slide(right, Math.min(PUSH, overlap) - size);
+        if (!hasRightMoved) slide(left, size - Math.min(PUSH, overlap));
     }
 
-    /** Walls and solid things stop it. */
-    private static void slide(Player player, double distance) {
+    /** Walls and solid things stop it. Returns false if it could not move. */
+    private static boolean slide(Player player, double distance) {
         double xBefore = player.x;
         player.x = Math.clamp(player.x + distance, 0, player.kitchenWidth - Player.WIDTH);
         for (Kitchen.Platform platform : Kitchen.PLATFORMS) {
             if (platform.solid() && Movement.touches(player, platform)) player.x = xBefore;
         }
+        return player.x != xBefore;
     }
 }

@@ -1,29 +1,61 @@
-// Pushes your own kettle away from the kettles that it overlaps. The same calculations as Spacing.java,
-// so that you do not have to wait for the server.
-import { WIDTH, HEIGHT, PLATFORMS, touches } from './movement.js';
+// Kettles are solid from the side. You can push another kettle, but you must fly over or under it to pass.
+// The same calculations as Spacing.java, so that you do not have to wait for the server.
+import { WIDTH, PLATFORMS, touches } from './movement.js';
 
-const SLIDE = 1.8;   // world units for each kettle in one step. A flying kettle moves about 5.
+const PASSES = 4;           // one push can move a kettle into the next one, so we look several times
+const PUSH = 1.5;           // world units for each kettle in one pass. In one step this is a little more than it can fly.
+const SOLID_HEIGHT = 36;    // less than the picture, so that you can fly closely over a handle
+const LARGEST_DRAWN_MOVE = WIDTH * 2;   // for a longer way, the kettle has really been somewhere else
 
-function slideAwayFrom(player, other) {
-  const distanceX = player.x - other.x;
-  const overlap = WIDTH - Math.abs(distanceX);
-  const isOverlapping = overlap > 0 && Math.abs(player.y - other.y) < HEIGHT;
-  if (!isOverlapping) return 0;
-  const goesLeft = distanceX === 0 ? player.id < other.id : distanceX < 0;
-  const size = Math.min(SLIDE, overlap / 2);
-  return goesLeft ? -size : size;
+function solidOverlapHeight(player, other) {
+  return SOLID_HEIGHT - Math.abs(player.y - other.y);
 }
 
+function isLeftOf(player, other) {
+  return player.x === other.x ? player.id < other.id : player.x < other.x;
+}
+
+// Walls and solid things stop it. Returns false if it could not move.
 function slide(player, distance) {
   const xBefore = player.x;
   player.x = Math.max(0, Math.min(player.kitchenWidth - WIDTH, player.x + distance));
   if (PLATFORMS.some(platform => platform.solid && touches(player, platform))) player.x = xBefore;
+  return player.x !== xBefore;
 }
 
-// others must be copies, because they move too. Without that, you would slide too far before the next message.
-export function slideApart(me, others) {
-  const slides = others.map(other => slideAwayFrom(me, other));
-  others.forEach((other, i) => slide(other, -slides[i]));
-  const sum = slides.reduce((total, distance) => total + distance, 0);
-  slide(me, Math.max(-SLIDE, Math.min(SLIDE, sum)));   // several kettles together cannot hold you
+function pushApart(player, other) {
+  const overlap = WIDTH - Math.abs(player.x - other.x);
+  if (overlap <= 0 || solidOverlapHeight(player, other) <= 0) return;
+  const [left, right] = isLeftOf(player, other) ? [player, other] : [other, player];
+  const size = Math.min(PUSH, overlap / 2);
+  const hasLeftMoved = slide(left, -size);
+  const hasRightMoved = slide(right, size);
+  // One stands against a wall, so the other must go back the whole way
+  if (!hasLeftMoved) slide(right, Math.min(PUSH, overlap) - size);
+  if (!hasRightMoved) slide(left, size - Math.min(PUSH, overlap));
+}
+
+// Call this once for each step, after everyone has moved. It changes the players.
+export function slideApart(players) {
+  for (let pass = 0; pass < PASSES; pass++) {
+    for (let i = 0; i < players.length; i++) {
+      for (let j = i + 1; j < players.length; j++) pushApart(players[i], players[j]);
+    }
+  }
+}
+
+// The others are drawn a little late, so a kettle that you push would seem to be inside yours.
+// This draws it beside you. It slides there softly when you come from above.
+// newest are the kettles at our newest guess. They tell on which side of you each one is.
+export function drawBeside(me, others, newest) {
+  if (me.knockedOut) return others;
+  return others.map(other => {
+    const guess = newest.find(player => player.id === other.id);
+    if (!guess || other.knockedOut) return other;
+    const side = isLeftOf(me, guess) ? 1 : -1;
+    const distance = WIDTH - (other.x - me.x) * side;   // until it is just beside you
+    if (distance <= 0 || distance > LARGEST_DRAWN_MOVE) return other;
+    const height = Math.max(0, solidOverlapHeight(me, other));
+    return { ...other, x: other.x + side * Math.min(distance, height * 3) };
+  });
 }

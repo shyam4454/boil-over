@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 
 class BotTest {
     private static final int GAMES_TO_COMPARE = 20;
+    private static final int LONGEST_STUCK = 5 * Room.TICKS_PER_SECOND;
+    private static final double SMALL_MOVE = 30;
 
     /** Plays bots against each other for 15 minutes of game time. The seed makes every run the same. */
     @Test
@@ -26,13 +28,28 @@ class BotTest {
         Fight fight = new Fight(random, GameLength.POINTS_10);
         int rounds = 0;
         boolean wasWon = false;
+        int[] stuckTicks = new int[bots.size()];
+        double[] placeBefore = new double[bots.size()];
+        int longest = 0;
         for (int tick = 0; tick < 15 * 60 * 60; tick++) {
             playOneTick(bots, players, fight);
+            for (int i = 0; i < bots.size(); i++) {
+                Player player = players.get(i);
+                boolean wantsToMove = (player.buttons & (Movement.LEFT | Movement.RIGHT)) != 0;
+                boolean hasMoved = Math.abs(player.x - placeBefore[i]) > SMALL_MOVE;
+                if (!wantsToMove || hasMoved || player.isKnockedOut()) {
+                    placeBefore[i] = player.x;
+                    stuckTicks[i] = 0;
+                }
+                longest = Math.max(longest, ++stuckTicks[i]);
+            }
             boolean isWon = fight.winner() != null;
             if (isWon && !wasWon) rounds++;
             wasWon = isWon;
         }
+        System.out.println("Longest time that a bot was stuck: " + longest + " ticks");
         assertTrue(rounds >= 3, "rounds finished: " + rounds);
+        assertTrue(longest < LONGEST_STUCK, "stuck for " + longest + " ticks");
     }
 
     /** One game can be lucky, so this adds up many games. */

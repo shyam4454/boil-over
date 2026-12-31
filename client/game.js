@@ -26,6 +26,7 @@ import { startThumb, moveThumb, endThumb, releaseThumb, thumbBits, showShooting,
 import './full-screen.js';
 import { startMenu, showRefused, isMenuOpen } from './menu.js';
 import { Prediction } from './prediction.js';
+import { drawBeside } from './spacing.js';
 import { Snapshots, NO_WORLD } from './snapshots.js';
 
 const canvas = document.getElementById('game');
@@ -361,7 +362,7 @@ function playFrame(elapsed) {
   const me = { ...prediction.drawnPlayer(part), id: net.myId ?? 0, name: myName };
   const world = net.online ? snapshots.world(me) : NO_WORLD;
   showHitsLate(me, world);
-  const others = world.players.filter(player => player.id !== me.id);
+  const others = drawBeside(me, world.players.filter(player => player.id !== me.id), prediction.everyone);
   const players = [...others, me];   // you are last, so that you are drawn in front
   moveCamera(me, elapsed);
   const shots = ownShots.mixWith(world.shots, me.id, part);

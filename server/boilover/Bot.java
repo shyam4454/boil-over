@@ -18,6 +18,7 @@ final class Bot {
     private static final double DISTANCE_TO_MICROWAVE = 160;
     private static final double SPACE_ABOVE_MICROWAVE = 30;
     private static final double ITEM_DISTANCE = 380;      // it does not go farther for an item
+    private static final double DISTANCE_TO_KETTLE = 60;  // then it starts to fly over it
     private static final double DODGE_DISTANCE = 230;
     private static final double DODGE_HEIGHT = 60;
     private static final double SODA_DISTANCE = 170;
@@ -29,6 +30,7 @@ final class Bot {
     final Player player;
     private final BotLevel level;
     private final RandomGenerator random;
+    private List<Player> kettles = List.of();   // all of them, also this one
     private int ticksUntilThinking;
     private int ticksToTurn;   // more than 0 while it presses a direction only to turn round
     private int buttons;
@@ -49,6 +51,7 @@ final class Bot {
         }
         ticksUntilThinking = level.thinkTicks(skill);
         ticksToTurn = 0;
+        kettles = others;
 
         if (player.water < LOW_WATER) isRefilling = true;
         if (player.water > ENOUGH_WATER) isRefilling = false;
@@ -141,7 +144,7 @@ final class Bot {
         if (Math.abs(distance) <= closeEnough) return 0;
         int direction = distance < 0 ? Movement.LEFT : Movement.RIGHT;
         boolean mustFly = isStuck(direction) || isInFrontOfMicrowave(direction);
-        if (!mustFly) return direction;
+        if (!mustFly) return isBehindKettle(direction) && player.water >= LOW_WATER ? direction | Movement.FLY : direction;
         // Flying uses each drop at once, so a dry kettle must first stand still and fill up
         boolean isTooDry = player.onGround && player.water < LOW_WATER;
         return isTooDry ? 0 : direction | Movement.FLY;
@@ -150,6 +153,17 @@ final class Bot {
     /** We pressed this way last time, but the fridge is in the way. */
     private boolean isStuck(int direction) {
         return (buttons & direction) != 0 && player.vx == 0;
+    }
+
+    /** Kettles are solid. A dry bot pushes, and one with water flies over. */
+    private boolean isBehindKettle(int direction) {
+        for (Player other : kettles) {
+            if (other == player || other.isKnockedOut()) continue;
+            double distance = direction == Movement.RIGHT ? other.x - player.x : player.x - other.x;
+            boolean isInFront = distance > 0 && distance < Player.WIDTH + DISTANCE_TO_KETTLE;
+            if (isInFront && Math.abs(other.y - player.y) < Player.HEIGHT) return true;
+        }
+        return false;
     }
 
     /** It flies over a microwave. Otherwise it would suddenly be far away from the kettle that it follows. */

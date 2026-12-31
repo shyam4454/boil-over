@@ -9,6 +9,16 @@ import { step, stepInBubble, newPlayer } from './movement.js';
 const KEEP_ERROR = 0.85;     // the part of a visible error that is left after each step
 const LARGEST_SLIDE = 200;   // for a larger error, jump. A long slide through shelves looks worse.
 
+// The same as move() in Player.java. A helpless kettle cannot use its buttons.
+function moveKettle(player, buttons) {
+  const isHelpless = player.frozen > 0 || player.flipped > 0;
+  if (player.bubble > 0) stepInBubble(player, buttons);
+  else step(player, isHelpless ? 0 : buttons);
+  if (player.frozen > 0) player.frozen--;
+  if (player.flipped > 0) player.flipped--;
+  if (player.bubble > 0) player.bubble--;
+}
+
 // Decided only by the server. We never guess these.
 const FIGHT_DEFAULTS = { heat: 0, score: 0, knockedOut: false, knockedOutBy: 0, safe: false, weapon: 'DROP', weaponTicks: 0, weaponShots: 0, stored: [], lid: 0, frozen: 0, flipped: 0, bubble: 0, blind: 0 };
 
@@ -23,7 +33,7 @@ export class Prediction {
     this.unusedInputs = [];
     this.inputsSent = 0;
     this.wasSwitching = false;
-    this.others = [];   // copies of the other kettles, at the newest places that we know
+    this.everyone = [];   // your kettle, and copies of the others that we also move until the next message
     // How far the drawing is from the true position. It shrinks to nothing, which hides corrections.
     this.errorX = 0;
     this.errorY = 0;
@@ -52,18 +62,16 @@ export class Prediction {
     this.errorY *= KEEP_ERROR;
   }
 
-  // The same as move() in Player.java. A helpless kettle cannot use its buttons.
+  // One step for everyone. We guess that the others still hold the same buttons.
   move(buttons) {
     const isSwitching = (buttons & SWITCH) !== 0;
     if (isSwitching && !this.wasSwitching) switchWeapon(this.player);   // holding the button switches only once
     this.wasSwitching = isSwitching;
-    const isHelpless = this.player.frozen > 0 || this.player.flipped > 0;
-    if (this.player.bubble > 0) stepInBubble(this.player, buttons);
-    else step(this.player, isHelpless ? 0 : buttons);
-    slideApart(this.player, this.others);
-    if (this.player.frozen > 0) this.player.frozen--;
-    if (this.player.flipped > 0) this.player.flipped--;
-    if (this.player.bubble > 0) this.player.bubble--;
+    moveKettle(this.player, buttons);
+    for (const other of this.everyone) {
+      if (other !== this.player) moveKettle(other, other.buttons);
+    }
+    slideApart(this.everyone);
   }
 
   // Compares our guess with the server's answer.
@@ -76,8 +84,9 @@ export class Prediction {
     for (const key of Object.keys(FIGHT_DEFAULTS)) this.player[key] = fromServer[key];
     this.wasSwitching = (fromServer.buttons & SWITCH) !== 0;
     this.player.id = fromServer.id;
-    this.others = players.filter(other => other.id !== fromServer.id && !other.knockedOut)
-      .map(({ id, x, y }) => ({ id, x, y, kitchenWidth }));
+    // In the same order as on the server, because the order of the pushes matters
+    this.everyone = players.filter(player => !player.knockedOut)
+      .map(player => (player.id === fromServer.id ? this.player : { ...player, kitchenWidth, waterUse }));
     if (!this.player.knockedOut) {
       for (const buttons of this.unusedInputs) this.move(buttons);
     }
