@@ -22,14 +22,21 @@
   <p id="goal" hidden></p>
   <div class="bar-right">
     <span class="water">Water <span id="tank"><span id="fill"></span></span></span>
-    <button id="mute" type="button">Sound <span class="state">on</span></button>
-    <button id="music" type="button">Music <span class="state">on</span></button>
-    <button id="invite" type="button" hidden>Copy link</button>
-    <button id="end" type="button" aria-label="End game">End <span class="wide-only">game</span></button>
+    <div id="game-buttons">
+      <button id="mute" type="button">Sound <span class="state">on</span></button>
+      <button id="music" type="button">Music <span class="state">on</span></button>
+      <button id="invite" type="button" hidden>Copy link</button>
+      <button id="end" type="button" aria-label="End game">End <span class="wide-only">game</span></button>
+    </div>
+    <button id="more" type="button" aria-label="Menu" aria-controls="game-buttons" aria-expanded="false">
+      <svg viewBox="0 0 20 16" aria-hidden="true"><path d="M2 2h16M2 8h16M2 14h16"/></svg>
+    </button>
   </div>
 </header>
 <main>
   <canvas id="game" tabindex="0" aria-label="Kitchen game. Fly with W, A and D, shoot with F and change your weapon with Q. On a touch screen, drag on the left to fly and press on the right to shoot."></canvas>
+  <div id="stick" class="thumb-picture" aria-hidden="true"><span id="stick-knob"></span></div>
+  <div id="shoot" class="thumb-picture" aria-hidden="true">Shoot</div>
   <ol id="scores" class="score-card" aria-label="Scores" hidden></ol>
   <button id="weapons" type="button" tabindex="-1" aria-label="Next weapon (Q)" hidden>
     <canvas id="weapons-picture"></canvas>

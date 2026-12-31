@@ -1,6 +1,7 @@
 // The start screen, the invite button and the End game button. The game itself is in game.js.
 import { createRoom } from './net.js';
 import { loadName, saveName } from './name.js';
+import { setGameMenuOpen } from './game-menu.js';
 
 const menu = document.getElementById('menu');
 const menuMessage = document.getElementById('menu-message');
@@ -40,6 +41,7 @@ function openMenu(message) {
   practiseButton.hidden = isInvited;
 
   menuMessage.textContent = message;
+  setGameMenuOpen(false);
   setMenuOpen(true);
   inviteButton.hidden = true;
   createButton.focus();
@@ -109,6 +111,7 @@ export function startMenu({ joinRoom, practiseOffline, endGame }) {
       const code = await createRoom(bots, lengthBox.value);
       setRoomInAddress(code);
       enter(code);
+      if (bots === 'NONE') setGameMenuOpen(true);   // the next thing to do is to copy the link
     } catch (error) {
       console.error('Could not create a room', error);
       menuMessage.textContent = 'Could not create a game. Please try again in a minute.';

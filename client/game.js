@@ -22,6 +22,7 @@ import { recordWorld, showDeathReplay, forgetDeaths } from './death-replay.js';
 import { net, connect, disconnect, sendButtons } from './net.js';
 import { playSounds } from './sound.js';
 import { updateMusic } from './music.js';
+import { startThumb, moveThumb, endThumb, releaseThumb, thumbBits, showShooting } from './touch-controls.js';
 import { startMenu, showRefused, isMenuOpen } from './menu.js';
 import { Prediction } from './prediction.js';
 import { Snapshots, NO_WORLD } from './snapshots.js';
@@ -42,22 +43,16 @@ const BUTTON_FOR_KEY = {
   KeyF: SHOOT, KeyJ: SHOOT, Enter: SHOOT,
 };
 
-// How far, in pixels, a thumb must move before it counts.
-// Down needs more, so that a player does not drop through a shelf by accident.
-const THUMB_SIDEWAYS = 14;
-const THUMB_UP = 16;
-const THUMB_DOWN = 34;
-
 const LEFT_MOUSE_BUTTON = 0;
 
 const heldKeys = new Set();
-let thumb = null;         // the finger on the left side, which flies the kettle, or null
 const shootPointers = new Set();   // the ids of the fingers or mouse that shoot
 
 function releaseControls() {
   heldKeys.clear();
-  thumb = null;
+  releaseThumb();
   shootPointers.clear();
+  showShooting(false);
   // A hidden page stops drawing, so the loop may not run again. Without this step, the server
   // would never hear that we let go, and the kettle would keep flying.
   if (net.online) runStep();
@@ -69,27 +64,16 @@ function startPointer(event) {
   const isRightSide = event.clientX - box.left > box.width / 2;
   if (event.pointerType === 'mouse' || isRightSide) {
     shootPointers.add(event.pointerId);
+    showShooting(true);
     return;
   }
-  if (thumb) return;
-  thumb = {
-    id: event.pointerId,
-    startX: event.clientX,
-    startY: event.clientY,
-    x: event.clientX,
-    y: event.clientY,
-  };
-}
-
-function moveThumb(event) {
-  if (thumb?.id !== event.pointerId) return;
-  thumb.x = event.clientX;
-  thumb.y = event.clientY;
+  startThumb(event);
 }
 
 function endPointer(event) {
-  if (thumb?.id === event.pointerId) thumb = null;
+  endThumb(event.pointerId);
   shootPointers.delete(event.pointerId);
+  showShooting(shootPointers.size > 0);
 }
 
 addEventListener('keydown', event => {
@@ -110,16 +94,8 @@ addEventListener('pointercancel', endPointer);
 
 // Returns all held buttons as one number. Each button is one bit, and |= switches it on.
 function readButtons() {
-  let buttons = replayBit() | switchBit();
+  let buttons = replayBit() | switchBit() | thumbBits();
   for (const key of heldKeys) buttons |= BUTTON_FOR_KEY[key];
-  if (thumb) {
-    const movedX = thumb.x - thumb.startX;
-    const movedY = thumb.y - thumb.startY;
-    if (movedX < -THUMB_SIDEWAYS) buttons |= LEFT;
-    if (movedX > THUMB_SIDEWAYS) buttons |= RIGHT;
-    if (movedY < -THUMB_UP) buttons |= FLY;
-    if (movedY > THUMB_DOWN) buttons |= DOWN;
-  }
   if (shootPointers.size > 0) buttons |= SHOOT;
   return buttons;
 }

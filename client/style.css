@@ -60,6 +60,8 @@ header button[aria-pressed="false"] { opacity: 0.6; }
 header #invite { border-color: var(--yellow); color: var(--yellow); }
 #status[data-on="true"] { color: var(--green); }
 .water { display: flex; align-items: center; gap: 10px; }
+#game-buttons { display: contents; }   /* only touch screens need it as a box of its own */
+#more, .thumb-picture { display: none; }
 #tank { width: 140px; height: 14px; border-radius: 7px; background: #2B5355; overflow: hidden; }
 #fill { display: block; height: 100%; background: var(--water); transform-origin: left; }
 
@@ -382,4 +384,128 @@ kbd {
   .menu-buttons .main-button { min-height: 48px; }
   .how-to dt, .how-to dd { margin: 0; font-size: 14px; }
   #menu .copyright { position: static; padding: 4px 0 0; background: none; font-size: 13px; }
+}
+
+/* ---- Touch screens only: phones and tablets. A computer with a mouse uses nothing below this line. ---- */
+@media (pointer: coarse) {
+  /* Where to put your thumbs. They let every touch through to the kitchen. */
+  .thumb-picture {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    border: 3px solid var(--cream);
+    border-radius: 50%;
+    opacity: 0.4;   /* only rings, because your kettle can be behind them */
+    pointer-events: none;
+  }
+  .thumb-picture.held { background: rgb(15 46 48 / 0.35); opacity: 0.85; }
+  #stick {
+    left: max(26px, env(safe-area-inset-left));
+    top: calc(100% - 172px - env(safe-area-inset-bottom));
+    width: 108px;
+    height: 108px;
+  }
+  #stick-knob { width: 44px; height: 44px; border: 3px solid var(--cream); border-radius: 50%; }
+  #stick.held #stick-knob { background: var(--cream); }
+  #shoot {
+    right: max(26px, env(safe-area-inset-right));
+    top: calc(100% - 160px - env(safe-area-inset-bottom));
+    width: 88px;
+    height: 88px;
+    font-size: 16px;
+  }
+  #shoot.held { background: var(--yellow); color: var(--dark); }
+  .menu-open .thumb-picture,
+  main:has(#death:not([hidden]), #results:not([hidden])) .thumb-picture { display: none; }
+
+  /* The scores: one short strip with a colour and a number for each player */
+  #scores {
+    display: flex;
+    gap: 2px;
+    top: auto;
+    right: 0;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: 0;
+    width: max-content;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 3px;
+  }
+  #scores li { display: flex; gap: 5px; padding: 1px 7px; font-size: 14px; }
+  #scores .points { display: none; }
+  /* Too long for the strip, but a screen reader still says the name */
+  #scores .player-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+
+  /* The bar */
+  h1 { display: none; }
+  header { position: relative; gap: 6px 10px; border: 0; padding-top: 6px; padding-bottom: 6px; font-size: 14px; }
+  #goal { padding: 3px 12px; font-size: 17px; }
+  .bar-left {
+    position: absolute;
+    top: 100%;
+    left: max(12px, env(safe-area-inset-left));
+    padding: 2px 10px;
+    border-radius: 10px;
+    background: rgb(15 46 48 / 0.8);
+  }
+  .bar-left:has(#status[data-on="true"]) { display: none; }   /* show it only if something is wrong */
+
+  #more { display: grid; place-items: center; width: 48px; padding: 0; background: rgb(15 46 48 / 0.8); }
+  #more svg { width: 22px; fill: none; stroke: var(--cream); stroke-width: 3; stroke-linecap: round; }
+  #game-buttons { display: none; }
+  #game-buttons.open {
+    position: absolute;
+    z-index: 2;
+    top: 100%;
+    right: max(12px, env(safe-area-inset-right));
+    display: grid;
+    gap: 8px;
+    width: 170px;
+    padding: 10px;
+    border: 2px solid #3E7072;
+    border-radius: 14px;
+    background: rgb(15 46 48 / 0.96);
+  }
+  #game-buttons button { font-size: 16px; text-decoration: none; }
+  #game-buttons :is(.state, .wide-only) { display: inline; }
+}
+
+/* On its side, the bar floats over the kitchen, so that the kitchen gets the whole height. */
+@media (pointer: coarse) and (orientation: landscape) {
+  header {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    display: flex;
+    pointer-events: none;   /* a thumb between the buttons must still fly */
+  }
+  #goal:not(.ending), .bar-right .water { background: rgb(15 46 48 / 0.8); }
+  .bar-right { flex: 1; }
+  .bar-right .water { margin: 0 auto 0 0; padding: 4px 12px; border-radius: 12px; }
+  header button { pointer-events: auto; }
+  #tank { width: 100px; }
+  #weapons { top: 60px; }
+}
+
+/* Upright: the clock and the menu, then the water, then the scores. Nothing lies on the kitchen. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .bar-right { display: contents; }
+  #goal { grid-column: 1; justify-self: start; }
+  #more { grid-column: 2; grid-row: 1; }
+  .bar-right .water { grid-column: 1 / -1; }
+  body:not(.menu-open) main { padding-top: 36px; }
+  #scores { gap: 0; top: 2px; bottom: auto; }
+  #scores li { gap: 4px; padding: 1px 5px; }   /* eight players must fit beside each other */
+  #weapons { top: 46px; }
+
+  /* Start at the top if the words are too long, so that the title can never be out of reach */
+  #menu { align-items: flex-start; }
+  .menu-words { margin-top: auto; }
+}
+
+/* An upright phone has no space for the long rules */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+  #menu { padding-top: 16px; }
+  #menu .rules { display: none; }
+  #menu .tagline { font-size: 17px; }
 }
