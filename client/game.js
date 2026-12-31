@@ -22,13 +22,15 @@ import { recordWorld, showDeathReplay, forgetDeaths } from './death-replay.js';
 import { net, connect, disconnect, sendButtons } from './net.js';
 import { playSounds } from './sound.js';
 import { updateMusic } from './music.js';
-import { startThumb, moveThumb, endThumb, releaseThumb, thumbBits, showShooting } from './touch-controls.js';
+import { startThumb, moveThumb, endThumb, releaseThumb, thumbBits, showShooting, showThumbHelp } from './touch-controls.js';
 import { startMenu, showRefused, isMenuOpen } from './menu.js';
 import { Prediction } from './prediction.js';
 import { Snapshots, NO_WORLD } from './snapshots.js';
 
 const canvas = document.getElementById('game');
 const context = canvas.getContext('2d');
+const menuWords = document.querySelector('.menu-words');
+const hasTouchScreen = matchMedia('(pointer: coarse)');
 const statusText = document.getElementById('status');
 const waterBar = document.getElementById('fill');
 
@@ -195,10 +197,27 @@ function drawThings(players, shots, labelOf) {
 // The words are on the left of a wide screen and at the bottom of a tall one.
 // The kettles fight in the part that is free. The result is a part of the whole screen, from 0 to 1.
 function freePartBesideMenu() {
+  if (hasTouchScreen.matches) return freePartOnTouchScreen();
   const isWide = canvas.width > canvas.height;
   return isWide
     ? { x: 0.58, y: 0.1, width: 0.42, height: 0.75, zoom: 1.7 }
     : { x: 0, y: 0.04, width: 1, height: 0.34, zoom: 1.3 };
+}
+
+const MENU_SHADOW = 40;      // pixels. The dark edge around the words of the start screen, see style.css.
+const FIGHT_HEIGHT = 130;    // world units that a kettle needs with its steam, while it flies up and down
+
+// A phone has little space, so measure what the words really leave free.
+function freePartOnTouchScreen() {
+  const screen = canvas.getBoundingClientRect();
+  const words = menuWords.getBoundingClientRect();
+  if (screen.width > screen.height) {
+    const x = (words.right + MENU_SHADOW - screen.left) / screen.width;
+    return { x, y: 0.1, width: 1 - x, height: 0.75, zoom: 1.7 };
+  }
+  const freeHeight = Math.max(MENU_SHADOW, words.top - screen.top - MENU_SHADOW);
+  const zoomThatFits = freeHeight / (FIGHT_HEIGHT * screen.height / WORLD_HEIGHT);
+  return { x: 0, y: 0, width: 1, height: freeHeight / screen.height, zoom: Math.min(1.3, zoomThatFits) };
 }
 
 function drawStartScreen(now, elapsed) {
@@ -281,6 +300,7 @@ function flyOwnShots() {
 }
 
 function startOnline() {
+  showThumbHelp();
   ownShots.clear();
   prediction.start();
   snapshots.clear();
@@ -356,6 +376,7 @@ startMenu({
   },
   practiseOffline(name) {
     myName = name;
+    showThumbHelp();
     prediction.start();
     ownShots.clear();
   },

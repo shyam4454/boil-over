@@ -396,9 +396,11 @@ kbd {
     border: 3px solid var(--cream);
     border-radius: 50%;
     opacity: 0.4;   /* only rings, because your kettle can be behind them */
+    transition: opacity 0.8s;
     pointer-events: none;
   }
   .thumb-picture.held { background: rgb(15 46 48 / 0.35); opacity: 0.85; }
+  .thumb-picture.faded { opacity: 0; }   /* the controls still work */
   #stick {
     left: max(26px, env(safe-area-inset-left));
     top: calc(100% - 172px - env(safe-area-inset-bottom));
@@ -505,7 +507,31 @@ kbd {
 
 /* An upright phone has no space for the long rules */
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+  /* Keep the words short, so that the kettles have space to fight above them */
   #menu { padding-top: 16px; }
+  .menu-words { gap: 10px; }
   #menu .rules { display: none; }
-  #menu .tagline { font-size: 17px; }
+  #menu .tagline { font-size: 16px; }
+  .menu-buttons { gap: 8px; }
+  .menu-buttons button { font-size: 14px; }
+  .menu-buttons .main-button { min-height: 50px; }
+  .how-to { gap: 2px 12px; }
+  .how-to div { display: flex; gap: 6px; }
+  .how-to dt, .how-to dd, .how-to .touch-help { margin: 0; font-size: 13px; }
+  #menu .turn-phone { font-size: 13px; }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) and (max-height: 640px) {
+  #menu .tagline { display: none; }
+}
+
+/* A phone on its side: narrower words, so that both kettles fit beside them */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #menu {
+    --words: 440px;
+    background: linear-gradient(90deg,
+      rgb(15 46 48 / 0.94) calc(6vw + var(--words)), transparent calc(6vw + var(--words) + 60px));
+  }
+  .menu-buttons .name { gap: 6px; font-size: 13px; }
+  #length { padding: 8px 2px; }   /* or the arrow touches the words */
+  .how-to dt, .how-to dd, .how-to .touch-help { font-size: 13px; }
 }

@@ -1,5 +1,6 @@
 // The thumbs on a touch screen. The left one flies the kettle and the right one shoots.
-// Both pictures only show where to press: the whole left and right side of the kitchen works.
+// The pictures only show where to press, and disappear after a few seconds.
+// The whole left and right side of the kitchen works, with or without them.
 import { LEFT, RIGHT, FLY, DOWN } from './movement.js';
 
 // How far, in pixels, a thumb must move before it counts.
@@ -20,6 +21,9 @@ const stick = document.getElementById('stick');
 const knob = document.getElementById('stick-knob');
 const shootButton = document.getElementById('shoot');
 
+const SECONDS_OF_HELP = 5;   // how long the pictures show at the start of a game
+
+let helpTimer = null;
 let thumb = null;   // the finger that flies the kettle, or null
 
 function limit(value, lowest, highest) {
@@ -81,6 +85,17 @@ export function thumbBits() {
   if (y < -THUMB_UP) buttons |= FLY;
   if (y > THUMB_DOWN) buttons |= DOWN;
   return buttons;
+}
+
+// Call this when a game starts.
+export function showThumbHelp() {
+  clearTimeout(helpTimer);
+  setThumbHelpVisible(true);
+  helpTimer = setTimeout(() => setThumbHelpVisible(false), SECONDS_OF_HELP * 1000);
+}
+
+function setThumbHelpVisible(isVisible) {
+  for (const picture of [stick, shootButton]) picture.classList.toggle('faded', !isVisible);
 }
 
 export function showShooting(isShooting) {
