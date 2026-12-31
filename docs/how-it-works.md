@@ -57,6 +57,7 @@ When another player boils you over, you see the last moment on that player's scr
 | `client/net.js` | Messages, and connecting again after a problem |
 | `client/prediction.js`, `client/snapshots.js` | Hide internet delay |
 | `client/kettle.js`, `client/effects.js`, `client/arrows.js` | Draw the kettles, the shots and steam, and the arrows |
+| `client/shot-starts.js` | Makes shots come out of the spout. Only the picture, never the hits |
 | `client/score-card.js` | Fills the score list during play and after a round |
 | `client/blasts.js` | Draws the explosion when a kettle boils over |
 | `client/own-shots.js`, `client/weapons.js` | Fly your own shots at once, before the server answers |

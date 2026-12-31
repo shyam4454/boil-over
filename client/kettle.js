@@ -14,6 +14,9 @@ export const OUTLINE = '#221C18';
 const HOT = '#FF5A3D';
 const PICTURE_SCALE = 0.56;   // the picture below is larger than a kettle in the world
 const LID_DISTANCE = 42;      // from the middle of the kettle, just past its spout
+// The end of the spout, in world units from the middle of the kettle
+export const SPOUT_TIP = { forward: 34, up: 11 };
+const SPOUT_TIP_IN_PICTURE = { x: 121, y: 48 };
 const MAX_TILT = 0.2;         // radians, at top speed
 
 const PUFF_COUNT = 12;
@@ -171,14 +174,15 @@ function drawHeat(context, heat) {
 }
 
 // Steam leaves the spout as soon as you fire, before the server's shot arrives.
-function drawMuzzleSteam(context, facing, reload) {
+// This uses the units of the picture, so the steam leans together with the kettle.
+function drawMuzzleSteam(context, reload) {
   const strength = reload / RELOAD_STEPS;   // 1 at the shot, then down to 0
   if (strength <= 0) return;
   const distance = 1 - strength;
-  context.fillStyle = `rgba(255,255,255,${0.4 * strength})`;
+  context.fillStyle = `rgba(255,255,255,${0.55 * strength})`;
   for (const side of [-1, 0, 1]) {
-    const forward = 38 + distance * (side === 0 ? 26 : 16);
-    fillCircle(context, facing * forward, -HEIGHT / 2 + side * distance * 14, 2 + distance * 6);
+    const forward = distance * (side === 0 ? 46 : 28);
+    fillCircle(context, SPOUT_TIP_IN_PICTURE.x + forward, SPOUT_TIP_IN_PICTURE.y + side * distance * 25, 5 + distance * 11);
   }
 }
 
@@ -254,7 +258,6 @@ export function drawKettle(context, player, { name, nameColour, lidPush = 0, siz
   drawName(context, name, nameColour);
   drawHeat(context, player.heat);
   context.restore();
-  drawMuzzleSteam(context, player.facing, player.reload);
   context.save();
 
   // Lean around the middle of the kettle, not around its feet
@@ -268,6 +271,7 @@ export function drawKettle(context, player, { name, nameColour, lidPush = 0, siz
   context.scale(player.facing * PICTURE_SCALE, PICTURE_SCALE);
   context.translate(-60, -110);
   drawBody(context, colourOf(player.id), player.heat);
+  drawMuzzleSteam(context, player.reload);
   if (player.blind > 0) drawEggOnFace(context, player.blind);
   context.restore();
   // The last block uses up the lid, but its push must still be seen

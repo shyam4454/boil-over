@@ -11,6 +11,7 @@ import { drawKettle } from './kettle.js';
 import { drawShot, Effects } from './effects.js';
 import { drawStove } from './stove.js';
 import { Lamps } from './lamps.js';
+import { ShotStarts } from './shot-starts.js';
 import { drawJars } from './jars.js';
 import { drawClockHands } from './clock.js';
 import { mixWorlds, DELAY, TICKS_PER_SECOND } from './snapshots.js';
@@ -41,6 +42,7 @@ const prefersStillPicture = matchMedia('(prefers-reduced-motion: reduce)');
 const explosion = new Effects({ canShake: () => !prefersStillPicture.matches, isSilent: true });
 
 const lamps = new Lamps();   // they hang still here
+const shotStarts = new ShotStarts();
 
 let recorded = [];        // the newest worlds from the server, oldest first
 let lastDeath = null;
@@ -197,8 +199,10 @@ function drawFight(background, death, viewer, other, tick, isAfterHit) {
   }
   drawPlayer(context, seen, other.id, other.name);
   drawPlayer(context, truth, viewer.id, viewer.name);
-  for (const shot of truth.shots.filter(isFrom(viewer))) drawShot(context, shot);   // your own shots start at once
-  for (const shot of seen.shots.filter(isFrom(other))) drawShot(context, shot);
+  const shots = [...truth.shots.filter(isFrom(viewer)), ...seen.shots.filter(isFrom(other))];   // your own shots start at once
+  const players = [findPlayer(truth, viewer.id), findPlayer(seen, other.id)].filter(Boolean);
+  shotStarts.update(shots, players);
+  for (const shot of shots) shotStarts.draw(context, shot, placed => drawShot(context, placed));
 }
 
 // The explosion starts where the shooter saw your kettle.
@@ -220,6 +224,7 @@ function startReplay(seconds) {
   startTime = seconds;
   hasExploded = false;
   explosion.clear();
+  shotStarts.clear();
 }
 
 function drawPlayer(context, world, id, name) {

@@ -4,6 +4,7 @@
 // what has just happened, and then make small particles. They never change the game.
 import { SodaBlasts, drawPlacedCan } from './soda.js';
 import { Lamps } from './lamps.js';
+import { ShotStarts } from './shot-starts.js';
 import { TimeTravel } from './time-travel.js';
 import { nearestDoor } from './microwave.js';
 import { JARS } from './jars.js';
@@ -224,6 +225,7 @@ export class Effects {
     this.canShake = canShake;   // false for people who asked their device for less motion
     this.lidBlocks = new LidBlocks();
     this.lamps = new Lamps();
+    this.shotStarts = new ShotStarts();
     this.sodaBlasts = new SodaBlasts();
     this.timeTravel = new TimeTravel(() => this.canShake());
     this.blasts = new Blasts(blast => this.addBurst(blast));
@@ -236,6 +238,7 @@ export class Effects {
     this.blasts.clear();
     this.lidBlocks.clear();
     this.lamps.clear();
+    this.shotStarts.clear();
     this.sodaBlasts.clear();
     this.burstCanIds = new Set();
     this.timeTravel.clear();
@@ -248,6 +251,7 @@ export class Effects {
 
   // Call this once for each frame. myId is null on the start screen.
   update(players, { shots, items, brokenJars = [] }, seconds, myId) {
+    this.shotStarts.update(shots, players);
     this.findShotsThatEnded(shots);
     this.findBurstCans(shots);
     for (const player of players) this.findHits(player, myId);
@@ -268,7 +272,8 @@ export class Effects {
 
   drawShots(context, shots) {
     for (const shot of shots) {
-      if (!this.burstCanIds.has(shot.id)) drawShot(context, shot);
+      if (this.burstCanIds.has(shot.id)) continue;
+      this.shotStarts.draw(context, shot, placed => drawShot(context, placed));
     }
   }
 
