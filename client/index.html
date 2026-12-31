@@ -12,6 +12,7 @@
 <meta property="og:type" content="website">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script src="early.js"></script>
 <!-- Fetch all the code together. Otherwise the browser finds these files only one after another, and the start screen is late.
      PageFilesTest checks that no file is missing here. -->
 <link rel="modulepreload" href="areas.js">
@@ -62,7 +63,7 @@
 <link rel="modulepreload" href="weapons.js">
 <link rel="modulepreload" href="windows.js">
 </head>
-<!-- The start screen shows before the code is here. The code takes "loading" away, and then the buttons appear. -->
+<!-- The start screen shows before the game is here. menu.js takes "loading" away when it can start. -->
 <body class="menu-open loading">
 <header>
   <div class="bar-left">
@@ -111,6 +112,18 @@
     <button id="death-close" type="button" hidden>Close</button>
   </section>
   <section id="menu" aria-label="Start">
+    <!-- Something to look at until the real kettles are here. The same shapes as in kettle.js. -->
+    <svg id="warm-up" viewBox="0 0 130 150" aria-hidden="true">
+      <g class="steam"><circle cx="122" cy="34" r="9"/><circle cx="122" cy="34" r="9"/><circle cx="122" cy="34" r="9"/></g>
+      <g class="kettle">
+        <path class="handle" d="M34 46C32 6 88 6 86 46"/>
+        <path class="metal" d="M88 68L116 44L126 53L99 90Z"/>
+        <path class="metal" d="M22 102C14 68 28 44 60 44C92 44 106 68 98 102Z"/>
+        <rect class="base" x="17" y="98" width="86" height="12" rx="6"/>
+        <ellipse class="eye" cx="62" cy="74" rx="9" ry="11"/><ellipse class="eye" cx="84" cy="73" rx="9" ry="11"/>
+        <circle class="pupil" cx="65" cy="75" r="5"/><circle class="pupil" cx="87" cy="74" r="5"/>
+      </g>
+    </svg>
     <div class="menu-words">
       <h2>Boil Over</h2>
       <p class="tagline">Flying kettles. Hot steam. One winner.</p>
@@ -119,7 +132,7 @@
         <label class="name">Your name
           <input id="name" type="text" maxlength="12" autocomplete="nickname" spellcheck="false">
         </label>
-        <label id="length-row" class="name">Game ends
+        <label class="name for-host">Game ends
           <select id="length">
             <optgroup label="After some time">
               <option value="MINUTES_3">after 3 minutes</option>
@@ -134,10 +147,10 @@
             </optgroup>
           </select>
         </label>
-        <button id="create" type="submit" class="main-button">Play with friends</button>
-        <button id="easy" type="button">Easy bots</button>
-        <button id="normal" type="button">Normal bots</button>
-        <button id="practise" type="button">Practise alone</button>
+        <button id="create" type="submit" class="main-button"><span class="for-host">Play with friends</span><span class="for-friend">Join game</span></button>
+        <button id="easy" type="button" class="for-host">Easy bots</button>
+        <button id="normal" type="button" class="for-host">Normal bots</button>
+        <button id="practise" type="button" class="for-host">Practise alone</button>
       </form>
       <dl class="how-to">
         <div>
