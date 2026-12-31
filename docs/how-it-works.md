@@ -71,7 +71,7 @@ When another player boils you over, you see the last moment on that player's scr
 | `client/jars.js`, `client/microwave.js` | Draw the jars that are whole, and the light in the microwaves |
 | `client/windows.js`, `client/lamps.js` | Draw the sky and rain, and the swinging lamps |
 | `client/notice.js` | The message at the start of a harder round |
-| `client/spacing.js` | Slides your kettle away from others that it overlaps. The same as `Spacing.java` |
+| `client/spacing.js` | Pushes your kettle softly away from others that it overlaps. The same as `Spacing.java` |
 | `client/time-travel.js` | Draws the trip through the microwaves |
 | `client/lid-blocks.js` | The picture when a lid sends a shot back |
 | `client/kitchen.js`, `client/decorations.js`, `client/draw.js` | Draw the background once |

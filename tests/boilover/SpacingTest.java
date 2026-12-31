@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +48,34 @@ class SpacingTest {
     }
 
     @Test
+    void aKettleInTheWaySlowsYouDown() {
+        first.x = 200;
+        first.vx = Movement.SPEED;
+        second.x = 240;
+        Movement.step(first, Movement.RIGHT);
+        double withoutBump = first.x;
+        slide(1);
+        assertEquals(withoutBump - Spacing.SLIDE, first.x, 0.01);
+        assertEquals(240 + Spacing.SLIDE, second.x, 0.01);
+    }
+
+    @Test
+    void aCrowdCannotHoldAKettleBack() {
+        List<Player> everyone = new ArrayList<>(List.of(first));
+        first.x = 1800;
+        for (int id = 2; id <= 8; id++) {
+            Player other = new Player(id);
+            other.x = 1900;
+            everyone.add(other);
+        }
+        for (int i = 0; i < 90; i++) {
+            Movement.step(first, Movement.RIGHT);
+            Spacing.slideApart(everyone);
+        }
+        for (Player other : everyone.subList(1, 8)) assertTrue(first.x > other.x);
+    }
+
+    @Test
     void kettlesAboveEachOtherStayWhereTheyAre() {
         first.x = 300;
         second.x = 300;
@@ -59,6 +88,6 @@ class SpacingTest {
     @Test
     void theBrowserSlidesAtTheSameSpeed() throws IOException {
         String browserCode = Files.readString(Path.of("client/spacing.js"));
-        assertTrue(browserCode.contains("const SLIDE = " + (int) Spacing.SLIDE + ";"));
+        assertTrue(browserCode.contains("const SLIDE = " + Spacing.SLIDE + ";"));
     }
 }

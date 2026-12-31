@@ -1,8 +1,8 @@
-// Slides your own kettle away from the kettles that it overlaps. The same calculations as Spacing.java,
+// Pushes your own kettle away from the kettles that it overlaps. The same calculations as Spacing.java,
 // so that you do not have to wait for the server.
 import { WIDTH, HEIGHT, PLATFORMS, touches } from './movement.js';
 
-const SLIDE = 1;   // world units for each kettle in one step
+const SLIDE = 1.8;   // world units for each kettle in one step. A flying kettle moves about 5.
 
 function slideAwayFrom(player, other) {
   const distanceX = player.x - other.x;
@@ -24,5 +24,6 @@ function slide(player, distance) {
 export function slideApart(me, others) {
   const slides = others.map(other => slideAwayFrom(me, other));
   others.forEach((other, i) => slide(other, -slides[i]));
-  slide(me, slides.reduce((sum, distance) => sum + distance, 0));
+  const sum = slides.reduce((total, distance) => total + distance, 0);
+  slide(me, Math.max(-SLIDE, Math.min(SLIDE, sum)));   // several kettles together cannot hold you
 }

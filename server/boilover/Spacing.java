@@ -3,13 +3,13 @@ package boilover;
 import java.util.List;
 
 /**
- * Slides overlapping kettles apart, so that nobody can hide inside another kettle.
- * It is too slow to block anybody: a kettle that keeps flying still gets past.
+ * Pushes overlapping kettles apart. You feel a soft bump, and nobody can hide inside another kettle.
+ * The push is slower than a flying kettle, so a kettle that keeps flying still gets past.
  * client/spacing.js does the same for your own kettle.
  */
 final class Spacing {
-    /** World units for each kettle in one tick. */
-    static final double SLIDE = 1;
+    /** World units for each kettle in one tick. A flying kettle moves about 5. */
+    static final double SLIDE = 1.8;
 
     private Spacing() {
     }
@@ -20,7 +20,9 @@ final class Spacing {
         for (int i = 0; i < players.size(); i++) {
             for (Player other : players) slides[i] += slideAwayFrom(players.get(i), other);
         }
-        for (int i = 0; i < players.size(); i++) slide(players.get(i), slides[i]);
+        for (int i = 0; i < players.size(); i++) {
+            slide(players.get(i), Math.clamp(slides[i], -SLIDE, SLIDE));   // several kettles together cannot hold one
+        }
     }
 
     /** How far to move the player because of one other kettle. A minus number is to the left. */
