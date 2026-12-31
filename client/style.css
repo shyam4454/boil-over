@@ -204,6 +204,8 @@ button:disabled { opacity: 0.6; cursor: default; }
 
 /* The start screen. The kettles fight on the right, so the words stay on the darker left side. */
 .menu-open header, .menu-open #scores, .menu-open #banner, .menu-open #results, .menu-open #death { display: none; }
+/* Without the code the buttons would do nothing. They keep their place, so that nothing jumps. */
+.loading #start-form { visibility: hidden; }
 #menu {
   position: absolute;
   inset: 0;

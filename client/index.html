@@ -12,8 +12,58 @@
 <meta property="og:type" content="website">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<!-- Fetch all the code together. Otherwise the browser finds these files only one after another, and the start screen is late.
+     PageFilesTest checks that no file is missing here. -->
+<link rel="modulepreload" href="areas.js">
+<link rel="modulepreload" href="arrows.js">
+<link rel="modulepreload" href="audio.js">
+<link rel="modulepreload" href="blasts.js">
+<link rel="modulepreload" href="clock.js">
+<link rel="modulepreload" href="death-replay.js">
+<link rel="modulepreload" href="decorations.js">
+<link rel="modulepreload" href="demo.js">
+<link rel="modulepreload" href="draw.js">
+<link rel="modulepreload" href="effects.js">
+<link rel="modulepreload" href="egg.js">
+<link rel="modulepreload" href="full-screen.js">
+<link rel="modulepreload" href="game-menu.js">
+<link rel="modulepreload" href="ice.js">
+<link rel="modulepreload" href="items.js">
+<link rel="modulepreload" href="jars.js">
+<link rel="modulepreload" href="kettle.js">
+<link rel="modulepreload" href="kitchen.js">
+<link rel="modulepreload" href="lamps.js">
+<link rel="modulepreload" href="lid-blocks.js">
+<link rel="modulepreload" href="lid.js">
+<link rel="modulepreload" href="menu.js">
+<link rel="modulepreload" href="microwave.js">
+<link rel="modulepreload" href="movement.js">
+<link rel="modulepreload" href="music.js">
+<link rel="modulepreload" href="name.js">
+<link rel="modulepreload" href="net.js">
+<link rel="modulepreload" href="notice.js">
+<link rel="modulepreload" href="old-kitchen.js">
+<link rel="modulepreload" href="own-shots.js">
+<link rel="modulepreload" href="prediction.js">
+<link rel="modulepreload" href="results.js">
+<link rel="modulepreload" href="scene.js">
+<link rel="modulepreload" href="score-card.js">
+<link rel="modulepreload" href="shelves.js">
+<link rel="modulepreload" href="snapshots.js">
+<link rel="modulepreload" href="soda.js">
+<link rel="modulepreload" href="sound.js">
+<link rel="modulepreload" href="spacing.js">
+<link rel="modulepreload" href="stove.js">
+<link rel="modulepreload" href="tap-water.js">
+<link rel="modulepreload" href="time-travel.js">
+<link rel="modulepreload" href="touch-controls.js">
+<link rel="modulepreload" href="weapon-bag.js">
+<link rel="modulepreload" href="weapon-bar.js">
+<link rel="modulepreload" href="weapons.js">
+<link rel="modulepreload" href="windows.js">
 </head>
-<body>
+<!-- The start screen shows before the code is here. The code takes "loading" away, and then the buttons appear. -->
+<body class="menu-open loading">
 <header>
   <div class="bar-left">
     <h1>Boil Over</h1>
@@ -60,7 +110,7 @@
     <p id="death-info"></p>
     <button id="death-close" type="button" hidden>Close</button>
   </section>
-  <section id="menu" aria-label="Start" hidden>
+  <section id="menu" aria-label="Start">
     <div class="menu-words">
       <h2>Boil Over</h2>
       <p class="tagline">Flying kettles. Hot steam. One winner.</p>

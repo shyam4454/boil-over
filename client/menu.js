@@ -23,6 +23,7 @@ const REFUSED_MESSAGES = {
 
 // The page hides the game bar and the scores while the menu is open. See style.css.
 function setMenuOpen(isOpen) {
+  document.body.classList.remove('loading');   // now the buttons work
   menu.hidden = !isOpen;
   document.body.classList.toggle('menu-open', isOpen);
 }
