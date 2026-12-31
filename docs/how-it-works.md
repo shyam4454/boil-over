@@ -52,6 +52,7 @@ When another player boils you over, you see the last moment on that player's scr
 | --- | --- |
 | `client/game.js` | Controls and the browser's loop |
 | `client/touch-controls.js`, `client/game-menu.js` | The stick and shoot button on a touch screen, and the menu button there |
+| `client/full-screen.js` | The Full screen button for Android and iPad |
 | `client/movement.js` | The movement rules in JavaScript |
 | `client/net.js` | Messages, and connecting again after a problem |
 | `client/prediction.js`, `client/snapshots.js` | Hide internet delay |

@@ -1,6 +1,6 @@
 // Runs the game in the browser: reads the controls, moves time forward and draws.
 import { DT, WIDTH, SMALL_KITCHEN, LEFT, RIGHT, FLY, DOWN, SHOOT } from './movement.js';
-import { drawKitchen, WORLD_HEIGHT } from './kitchen.js';
+import { drawKitchen, WORLD_HEIGHT, THUMB_SPACE } from './kitchen.js';
 import { drawKettle } from './kettle.js';
 import { Effects } from './effects.js';
 import { drawArrows } from './arrows.js';
@@ -23,6 +23,7 @@ import { net, connect, disconnect, sendButtons } from './net.js';
 import { playSounds } from './sound.js';
 import { updateMusic } from './music.js';
 import { startThumb, moveThumb, endThumb, releaseThumb, thumbBits, showShooting, showThumbHelp } from './touch-controls.js';
+import './full-screen.js';
 import { startMenu, showRefused, isMenuOpen } from './menu.js';
 import { Prediction } from './prediction.js';
 import { Snapshots, NO_WORLD } from './snapshots.js';
@@ -31,6 +32,7 @@ const canvas = document.getElementById('game');
 const context = canvas.getContext('2d');
 const menuWords = document.querySelector('.menu-words');
 const hasTouchScreen = matchMedia('(pointer: coarse)');
+const isUprightPhone = matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 600px)');
 const statusText = document.getElementById('status');
 const waterBar = document.getElementById('fill');
 
@@ -114,6 +116,7 @@ const CAMERA_FOLLOW = 0.12;   // the part of the remaining distance that the cam
 let scale = 1;           // screen pixels for one unit in the world
 let background = null;   // the kitchen, drawn once and then copied, which is much faster
 let drawnSky = null;     // the sky in that picture
+let drawnHeight = WORLD_HEIGHT;   // more on an upright phone, which shows taller cupboards
 let drawnWidth = SMALL_KITCHEN;   // how much of the kitchen is in it
 let cameraX = 0;
 let backgroundTimer = null;
@@ -124,12 +127,15 @@ function resize() {
   const pixelRatio = Math.min(2, devicePixelRatio || 1);   // more than 2 costs time and looks the same
   canvas.width = Math.round(box.width * pixelRatio);
   canvas.height = Math.round(box.height * pixelRatio);
-  scale = canvas.height / WORLD_HEIGHT;
+  const heightBefore = drawnHeight;
+  drawnHeight = isUprightPhone.matches ? WORLD_HEIGHT + THUMB_SPACE : WORLD_HEIGHT;
+  scale = canvas.height / drawnHeight;
 
   // The size changes many times while a phone hides its address bar. The old picture still fits,
   // only a little less sharp, so wait for the end before we draw the whole kitchen again.
   clearTimeout(backgroundTimer);
-  if (background) backgroundTimer = setTimeout(makeBackground, RESIZE_PAUSE);
+  const stillFits = background && drawnHeight === heightBefore;   // not after you turn a phone
+  if (stillFits) backgroundTimer = setTimeout(makeBackground, RESIZE_PAUSE);
   else makeBackground();
 }
 
@@ -137,11 +143,11 @@ function makeBackground() {
   background = document.createElement('canvas');
   const backgroundScale = Math.min(scale, WIDEST_BACKGROUND / drawnWidth);
   background.width = Math.round(drawnWidth * backgroundScale);
-  background.height = Math.round(WORLD_HEIGHT * backgroundScale);
+  background.height = Math.round(drawnHeight * backgroundScale);
   const backgroundContext = background.getContext('2d');
   backgroundContext.scale(backgroundScale, backgroundScale);
   drawnSky = skyAt(new Date());
-  drawKitchen(backgroundContext, drawnSky);
+  drawKitchen(backgroundContext, drawnSky, drawnHeight);
 }
 
 function moveCamera(player, elapsed) {
@@ -164,7 +170,7 @@ function drawBackground({ brokenJars, kitchenWidth }) {
   context.setTransform(1, 0, 0, 1, 0, 0);   // the background is already in screen pixels
   context.clearRect(0, 0, canvas.width, canvas.height);   // a shake leaves a thin strip empty
   // Copy only the part that is on the screen. The whole kitchen is several times wider.
-  const ratio = background.height / (WORLD_HEIGHT * scale);   // background pixels for one screen pixel
+  const ratio = background.height / (drawnHeight * scale);   // background pixels for one screen pixel
   context.drawImage(
     background,
     -offsetX * ratio, -offsetY * ratio, canvas.width * ratio, canvas.height * ratio,
@@ -216,8 +222,9 @@ function freePartOnTouchScreen() {
     return { x, y: 0.1, width: 1 - x, height: 0.75, zoom: 1.7 };
   }
   const freeHeight = Math.max(MENU_SHADOW, words.top - screen.top - MENU_SHADOW);
-  const zoomThatFits = freeHeight / (FIGHT_HEIGHT * screen.height / WORLD_HEIGHT);
-  return { x: 0, y: 0, width: 1, height: freeHeight / screen.height, zoom: Math.min(1.3, zoomThatFits) };
+  const zoomThatFits = freeHeight / (FIGHT_HEIGHT * screen.height / drawnHeight);
+  const largestZoom = 1.3 * drawnHeight / WORLD_HEIGHT;   // the same size with and without taller cupboards
+  return { x: 0, y: 0, width: 1, height: freeHeight / screen.height, zoom: Math.min(largestZoom, zoomThatFits) };
 }
 
 function drawStartScreen(now, elapsed) {
@@ -349,7 +356,7 @@ function playFrame(elapsed) {
   drawMicrowaveLight(context, me.microwaveWait, seconds);
   drawStove(context, world.stove, seconds);
   drawItems(context, world.items, seconds);
-  effects.timeTravel.drawTunnel(context, { x: cameraX, width: canvas.width / scale, height: WORLD_HEIGHT });
+  effects.timeTravel.drawTunnel(context, { x: cameraX, width: canvas.width / scale, height: drawnHeight });
   drawThings(players, shots, player => ({
     name: player.name,
     nameColour: player === me ? MY_NAME_COLOUR : NAME_COLOUR,
@@ -362,7 +369,7 @@ function playFrame(elapsed) {
   showGoal(world, isPractising ? 0 : world.players.length);
   showBanner(players, me, noticeFor(world, seconds));
   showResults(players, world, me.id);
-  showDeathReplay(background, seconds, { isKnockedOut: me.knockedOut, isRoundOver: world.winnerId !== 0 });
+  showDeathReplay({ picture: background, height: drawnHeight }, seconds, { isKnockedOut: me.knockedOut, isRoundOver: world.winnerId !== 0 });
   playSounds(players, world.winnerId, me);
   updateMusic({ isPlaying: world.winnerId === 0, isNearEnd: isNearEnd(world) });
 }

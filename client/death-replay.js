@@ -153,7 +153,7 @@ function prepareCanvas(canvas, death, tick) {
 }
 
 function drawRoom(context, background, world, tick) {
-  context.drawImage(background, 0, 0, world.kitchenWidth, WORLD_HEIGHT);
+  context.drawImage(background.picture, 0, 0, world.kitchenWidth, background.height);
   drawClockHands(context);
   lamps.draw(context);
   drawJars(context, world.brokenJars);
@@ -243,6 +243,7 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+// background is { picture, height }: the kitchen, and how high it is in world units.
 // Call this once for each frame. isKnockedOut is about you, and isRoundOver is true between two rounds.
 export function showDeathReplay(background, seconds, { isKnockedOut, isRoundOver }) {
   if (!isRoundOver) isOpenedByButton = false;

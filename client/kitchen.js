@@ -13,6 +13,8 @@ import {
 } from './draw.js';
 
 export const WORLD_HEIGHT = 720;
+// An upright phone shows this much more cupboard below the kitchen, so that thumbs do not cover the fight.
+export const THUMB_SPACE = 200;
 
 export const HOBS = [560, 1840, 3270, 4200];   // the left side of each one. The same as in Kitchen.java
 export const HOB_WIDTH = 210;
@@ -106,16 +108,29 @@ function drawFridge(context) {
   drawBox(context, { x: 1262, y: 452, width: 20, height: 14, radius: 3, fill: YELLOW });   // a note
 }
 
-function drawCupboards(context) {
+function drawCupboards(context, height) {
   const doorWidth = 160;
   const top = GROUND + 24;
   context.fillStyle = CUPBOARD;
-  context.fillRect(0, top, WORLD_WIDTH, WORLD_HEIGHT - top);
+  context.fillRect(0, top, WORLD_WIDTH, height - top);
   for (let x = 0; x < WORLD_WIDTH; x += doorWidth) {
     drawBox(context, {
       x: x + 6, y: top + 10, width: doorWidth - 12, height: 100, radius: 6, fill: CUPBOARD_DOOR, outline: OUTLINE,
     });
     drawBox(context, { x: x + doorWidth / 2 - 18, y: top + 22, width: 36, height: 8, radius: 4, fill: WOOD_HIGHLIGHT });
+  }
+  if (height > WORLD_HEIGHT) drawLowerDoors(context, top + 120, height - 20);
+}
+
+// Below the drawers, only on an upright phone. Two doors at a time have their handles beside each other.
+function drawLowerDoors(context, top, bottom) {
+  const doorWidth = 160;
+  for (let x = 0, isLeftDoor = true; x < WORLD_WIDTH; x += doorWidth, isLeftDoor = !isLeftDoor) {
+    drawBox(context, {
+      x: x + 6, y: top, width: doorWidth - 12, height: bottom - top, radius: 6, fill: CUPBOARD_DOOR, outline: OUTLINE,
+    });
+    const handleX = isLeftDoor ? x + doorWidth - 30 : x + 22;
+    drawBox(context, { x: handleX, y: top + 16, width: 8, height: 36, radius: 4, fill: WOOD_HIGHLIGHT });
   }
 }
 
@@ -166,8 +181,9 @@ function drawTap(context, x) {
   context.stroke();
 }
 
+// height is WORLD_HEIGHT, or more to show taller cupboards.
 // sky comes from windows.js. It always draws the old kitchen too. If that is closed, the canvas ends before it.
-export function drawKitchen(context, sky) {
+export function drawKitchen(context, sky, height) {
   for (const area of AREAS) drawWall(context, area);
   drawOldWall(context);
   drawWallShadow(context);
@@ -179,7 +195,7 @@ export function drawKitchen(context, sky) {
   drawShelvesAndRails(context);
   drawFridge(context);
   for (const microwave of MICROWAVES) drawMicrowave(context, microwave);
-  drawCupboards(context);
+  drawCupboards(context, height);
   drawWorktop(context);
   drawHobs(context);
   drawDecorations(context);

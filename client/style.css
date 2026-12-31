@@ -420,6 +420,10 @@ kbd {
   .menu-open .thumb-picture,
   main:has(#death:not([hidden]), #results:not([hidden])) .thumb-picture { display: none; }
 
+  /* The replay opens under your thumbs. Without this, a thumb that lands on it would do nothing, also after it closes.
+     After a round it has a Close button, so there it must catch the touch. */
+  main:has(#results[hidden]) #death { pointer-events: none; }
+
   /* The scores: one short strip with a colour and a number for each player */
   #scores {
     display: flex;
@@ -462,7 +466,7 @@ kbd {
     right: max(12px, env(safe-area-inset-right));
     display: grid;
     gap: 8px;
-    width: 170px;
+    width: 184px;
     padding: 10px;
     border: 2px solid #3E7072;
     border-radius: 14px;
@@ -508,6 +512,8 @@ kbd {
 /* An upright phone has no space for the long rules */
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
   /* Keep the words short, so that the kettles have space to fight above them */
+  #stick { top: calc(86% - 54px); }   /* in the middle of the tall cupboards, see THUMB_SPACE in kitchen.js */
+  #shoot { top: calc(86% - 44px); }
   #menu { padding-top: 16px; }
   .menu-words { gap: 10px; }
   #menu .rules { display: none; }
@@ -531,6 +537,7 @@ kbd {
     background: linear-gradient(90deg,
       rgb(15 46 48 / 0.94) calc(6vw + var(--words)), transparent calc(6vw + var(--words) + 60px));
   }
+  #game-buttons.open { grid-template-columns: 1fr 1fr; width: 350px; }   /* five buttons are too high in one column */
   .menu-buttons .name { gap: 6px; font-size: 13px; }
   #length { padding: 8px 2px; }   /* or the arrow touches the words */
   .how-to dt, .how-to dd, .how-to .touch-help { font-size: 13px; }
