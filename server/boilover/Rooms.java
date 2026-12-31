@@ -21,8 +21,11 @@ class Rooms {
     private static final String CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 8;   // more than 800 billion codes, so guessing one is hopeless
 
-    /** When there is no space, a room that has been empty for this long makes room for a new one. */
-    private static final Duration SAFE_EMPTY_TIME = Duration.ofMinutes(1);
+    /**
+     * When there is no space, a room that has been empty for this long makes room for a new one.
+     * Long enough for a phone that lost its signal, and short because one school or mobile network can share an address.
+     */
+    static final Duration SAFE_EMPTY_TIME = Duration.ofSeconds(20);
 
     private final Limits limits;
     private final SecureRandom random = new SecureRandom();   // an ordinary Random can be predicted

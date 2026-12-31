@@ -39,10 +39,21 @@ class RoomsTest {
         empty.join(visitor, "", "", now);
         assertTrue(create("first").isEmpty());   // somebody is in both rooms
 
-        empty.leave(visitor, now - Duration.ofMinutes(2).toNanos());
+        empty.leave(visitor, now - Rooms.SAFE_EMPTY_TIME.toNanos());
         assertTrue(create("first").isPresent());
         assertNull(rooms.find(empty.code));
         assertNotNull(rooms.find(played.code));
+    }
+
+    @Test
+    void aRoomThatWasJustLeftKeepsItsPlace() {
+        for (int i = 0; i < MOST_FOR_ONE_ADDRESS; i++) {
+            Room room = create("first").orElseThrow();
+            Connection visitor = new Connection();
+            room.join(visitor, "", "", System.nanoTime());
+            room.leave(visitor, System.nanoTime());   // for example a phone that lost its signal
+        }
+        assertTrue(create("first").isEmpty());
     }
 
     @Test
