@@ -24,7 +24,7 @@ You need Java 21 or newer, with `JAVA_HOME` pointing to it. The first start down
 
 | | Mac or Linux | Windows |
 | --- | --- | --- |
-| Start on http://localhost:8080 | `sh run.sh` | `run.bat` |
+ `sh run.sh` | `run.bat` |
 | Run the tests | `sh check.sh` | `check.bat` |
 
 ## How it works
@@ -58,7 +58,5 @@ The hard part was making it feel instant while the server stays in charge:
 
 Games live in memory, so a restart ends them. That also means one server only, for now.
 
-## More
 
 - [How it works in detail](docs/how-it-works.md): all items and rules, the messages, the files and load tests
-- [Audit](docs/audit.md): what I checked for security and speed, and what is still open
