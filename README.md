@@ -18,14 +18,7 @@ Flying and shooting use the same water, so every shot leaves you less to escape 
 | Shoot | F or a mouse click | Press on the right side |
 | Next weapon | Q | Tap the weapon bar |
 
-## Run it yourself
 
-You need Java 21 or newer, with `JAVA_HOME` pointing to it. The first start downloads the rest.
-
-| | Mac or Linux | Windows |
-| --- | --- | --- |
- `sh run.sh` | `run.bat` |
-| Run the tests | `sh check.sh` | `check.bat` |
 
 ## How it works
 
