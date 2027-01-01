@@ -25,6 +25,12 @@ Flying and shooting use the same water, so every shot leaves you less to escape 
 The server is Java with Spring Boot. The browser side is plain JavaScript and a canvas, with no framework.
 
 ```mermaid
+---
+config:
+  look: handDrawn
+  themeVariables:
+    fontFamily: "Segoe Print, Bradley Hand, Comic Sans MS, cursive"
+---
 flowchart LR
   subgraph Browser
     Keys[Keys and thumbs] --> Prediction[Prediction: your kettle moves at once]
